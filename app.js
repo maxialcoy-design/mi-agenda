@@ -99,6 +99,7 @@ function priorityLabel(p){
 }
 function isFlexible(x){return (x.priority||'normal')==='flexible' && !x.done;}
 function getAgendaDate(x){
+  if(x.unscheduled) return null;
   if(!isFlexible(x)) return x.date;
   const start=x.flexibleFrom||x.date;
   if(start<today) return today;
@@ -209,7 +210,7 @@ function renderCalendar(app){
   let cells='';
   for(let i=0;i<start;i++) cells+='<div class="day muted-day"></div>';
   for(let d=1;d<=days;d++){
-    const ds=iso(new Date(y,m,d)), count=items.filter(x=>getAgendaDate(x)===ds).length;
+    const ds=iso(new Date(y,m,d)), count=items.filter(x=>!x.unscheduled&&getAgendaDate(x)===ds).length;
     cells+=`<div class="day ${ds===today?'today':''}" onclick="calendarDay('${ds}')"><div class="daynum">${d}</div>${count?'<span class="dot"></span>'.repeat(Math.min(count,4)):''}</div>`;
   }
   app.innerHTML=`<div class="calendar-head"><h2>${new Intl.DateTimeFormat('es-ES',{month:'long',year:'numeric'}).format(first)}</h2><div class="month-nav"><button class="small-btn" onclick="changeMonth(-1)">‹</button><button class="small-btn" onclick="changeMonth(1)">›</button></div></div>
@@ -823,6 +824,11 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
       (week.length?sections:'<div class="card empty">No tienes tareas con fecha esta semana.</div>');
   };
 
+  const oldItemHtml02=itemHtml13;
+  itemHtml13=function(x,compact=false){
+    if(x.unscheduled){const copy={...x,date:today};return oldItemHtml02(copy,compact).replace(fmtDate(today),'Sin fecha');}
+    return oldItemHtml02(x,compact);
+  };
   // La animación de completar es breve y táctil visualmente; borrar conserva la katana.
   toggleItem=function(id){
     const x=items.find(i=>i.id===id);if(!x)return;

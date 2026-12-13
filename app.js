@@ -763,3 +763,97 @@ calendarDay=function(ds){const found=items.filter(x=>getAgendaDate(x)===ds).sort
 
 // Copia automática al cerrar/ocultar la app.
 window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeunload',autoBackup);
+
+
+/* Mi Agenda 0.2 — diseño, tareas sin fecha y confirmación al completar */
+(function agenda02(){
+  // Añade el modo de tarea sin fecha: pendientes que no pertenecen a un día.
+  function installUnscheduledOption(){
+    const form=$('itemForm'), two=form?.querySelector('.two');
+    if(!form||!two||$('noDateWrap')) return;
+    const wrap=document.createElement('label');
+    wrap.id='noDateWrap'; wrap.className='check no-date-option';
+    wrap.innerHTML='<input id="noDate" type="checkbox"> Guardar en Tareas (sin fecha)';
+    two.insertAdjacentElement('beforebegin',wrap);
+    $('noDate').addEventListener('change',()=>{
+      const active=$('noDate').checked;
+      two.style.display=active?'none':'grid';
+      $('allDayWrap').style.display=active?'none':'flex';
+      $('timeWrap').style.display=active?'none':($('allDay').checked?'none':'block');
+      $('repeatWrap').style.display=active?'none':'block';
+      $('reminder').closest('label').style.display=active?'none':'flex';
+      $('reminderTimeWrap').style.display='none';
+      $('date').required=!active;
+    });
+  }
+  const oldOpenForm=openForm;
+  openForm=function(){oldOpenForm();installUnscheduledOption();$('noDate').checked=false;$('date').required=true;$('noDate').dispatchEvent(new Event('change'));};
+
+  // Intercepta el guardado para admitir tareas sin fecha sin alterar el resto del formulario.
+  $('itemForm').addEventListener('submit',e=>{
+    if(!$('noDate')?.checked) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const x={
+      id:crypto.randomUUID(),type:'task',title:$('title').value.trim(),date:'',time:'',
+      endTime:'',allDay:false,notes:$('notes').value.trim(),reminder:false,
+      reminderMinutes:0,priority:$('priority').value||'normal',done:false,unscheduled:true
+    };
+    if(!x.title) return;
+    items.push(x);saveWithAutoBackup();formDialog.close();
+  },true);
+
+  // Las tareas sin fecha se muestran arriba de la vista Tareas, separadas del calendario semanal.
+  renderTasks=function(app){
+    const unplanned=items.filter(x=>x.unscheduled&&!x.done).sort(sortAgenda);
+    const completed=items.filter(x=>x.unscheduled&&x.done).sort(sortAgenda);
+    const offset=window.agendaWeekOffset||0, base=new Date();base.setDate(base.getDate()+offset*7);
+    const ws=startOfWeek(base),we=endOfWeek(base),start=dateKey(ws),end=dateKey(we);
+    const week=items.filter(x=>!x.unscheduled&&x.date&&getAgendaDate(x)>=start&&getAgendaDate(x)<=end)
+      .sort((a,b)=>getAgendaDate(a).localeCompare(getAgendaDate(b))||sortAgenda(a,b));
+    const groups={};week.forEach(x=>(groups[getAgendaDate(x)] ||= []).push(x));
+    const sections=Object.keys(groups).sort().map(d=>'<section class="task-day"><div class="task-day-title"><div>'+labelForAgendaDay(d)+'</div><span>'+groups[d].length+' elementos</span></div>'+groups[d].map(itemHtml13).join('')+'</section>').join('');
+    const monthLabel=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'}).format(ws)+' – '+new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',year:'numeric'}).format(we);
+    app.innerHTML='<div class="tasks-intro"><span>🌿</span><div><h2>Tus tareas</h2><p>Apunta aquí lo que tienes pendiente, aunque todavía no tenga fecha.</p></div></div>'+
+      '<div class="section-title"><h2>Sin fecha</h2><span class="muted">'+unplanned.length+' pendientes</span></div>'+
+      (unplanned.length?unplanned.map(itemHtml13).join(''):'<div class="card empty">✨ No tienes tareas guardadas aquí.</div>')+
+      (completed.length?'<details class="completed-tasks"><summary>Completadas ('+completed.length+')</summary>'+completed.map(itemHtml13).join('')+'</details>':'')+
+      '<div class="section-title"><h2>Esta semana</h2></div>'+
+      '<div class="week-switch"><button class="small-btn" onclick="changeAgendaWeek(-1)">‹</button><div><b>'+ (offset===0?'Esta semana':monthLabel)+'</b><div class="muted">'+monthLabel+'</div></div><button class="small-btn" onclick="changeAgendaWeek(1)">›</button></div>'+
+      (offset!==0?'<button class="secondary-btn week-today-btn" onclick="agendaWeekOffset=0;render()">↩ Volver a esta semana</button>':'')+
+      (week.length?sections:'<div class="card empty">No tienes tareas con fecha esta semana.</div>');
+  };
+
+  // La animación de completar es breve y táctil visualmente; borrar conserva la katana.
+  toggleItem=function(id){
+    const x=items.find(i=>i.id===id);if(!x)return;
+    x.done=!x.done;saveWithAutoBackup();
+    const card=[...document.querySelectorAll('.card')].find(el=>el.querySelector('[onclick*="toggleItem(\''+id+'\')"]'));
+    render();
+    if(x.done){
+      const button=[...document.querySelectorAll('.check-btn.done')].find(el=>el.getAttribute('onclick')?.includes(id));
+      const target=button||document.querySelector('.card.done .check-btn');
+      if(target){target.classList.remove('pokeball-confirm');void target.offsetWidth;target.classList.add('pokeball-confirm');}
+    }
+  };
+
+  // No mezclar tareas sin fecha con los contadores ni el calendario.
+  const oldRenderToday=renderToday;
+  renderToday=function(app){
+    const dated=items.filter(x=>!x.unscheduled);
+    const original=items;items=dated;oldRenderToday(app);items=original;
+  };
+  const oldCalendarDay02=calendarDay;
+  calendarDay=function(ds){
+    const original=items;items=items.filter(x=>!x.unscheduled);oldCalendarDay02(ds);items=original;
+  };
+  const oldSearch=renderSearchResults;
+  renderSearchResults=function(q){
+    const term=q.trim().toLocaleLowerCase('es');
+    const found=items.filter(x=>!term||[x.title,x.notes||'',x.date||'Sin fecha',x.time||''].join(' ').toLocaleLowerCase('es').includes(term)).sort(sortAgenda);
+    $('searchResults').innerHTML=found.length?found.slice(0,80).map(x=>'<div class="search-result" onclick="goToSearchItem(\''+x.id+'\')"><b>'+(x.pinned?'📌 ':'')+esc(x.title)+'</b><small>'+(x.unscheduled?'Sin fecha':fmtDate(x.date)+(x.time?' · '+x.time:''))+(x.done?' · ✓ Hecha':'')+'</small></div>').join(''):'<div class="search-empty">No he encontrado tareas.</div>';
+  };
+  const oldGo=goToSearchItem;
+  goToSearchItem=function(id){const x=items.find(i=>i.id===id);if(x?.unscheduled){searchDialog.close();currentView='tasks';document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view==='tasks'));render();return;}oldGo(id);};
+  // Evita que el formulario restaure fecha obligatoria al abrir una tarea nueva.
+  installUnscheduledOption();
+})();

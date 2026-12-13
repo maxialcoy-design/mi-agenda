@@ -97,7 +97,7 @@ function render(){
 function priorityLabel(p){
   return p==='flexible'?'🟢 Flexible':p==='priority'?'🟠 Prioritaria':p==='urgent'?'🔴 Muy importante':'⚪ Normal';
 }
-function isFlexible(x){return (x.priority||'normal')==='flexible' && !x.done;}
+function isFlexible(x){return !x.unscheduled && (x.priority||'normal')==='flexible' && !x.done;}
 function getAgendaDate(x){
   if(x.unscheduled) return null;
   if(!isFlexible(x)) return x.date;

@@ -38,6 +38,7 @@ async function scheduleRemoteReminder(x){
   const due=new Date(x.date+'T'+x.time+':00');if(!Number.isFinite(due.getTime())||due.getTime()<=Date.now()+5000)return;
   if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){
     try{
+      await setupPush();
       const earlyMinutes=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES);
       const notifications=[{id:nativeNotificationId(x.id,'exact'),title:x.title,body:'Es la hora de tu tarea.',scheduleAt:due.toISOString(),extra:{taskId:x.id,kind:'exact'}}];
       if(earlyMinutes>0){const early=new Date(due.getTime()-earlyMinutes*60000);if(early.getTime()>Date.now()+5000)notifications.push({id:nativeNotificationId(x.id,'early'),title:'Próximamente: '+x.title,body:'Tu tarea es a las '+x.time+'.',scheduleAt:early.toISOString(),extra:{taskId:x.id,kind:'early'}});}
@@ -786,6 +787,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   toggleItem=function(id){
     const x=items.find(i=>i.id===id);if(!x)return;
     x.done=!x.done;saveWithAutoBackup();
+    if(x.done)deleteRemoteReminder(id);else scheduleRemoteReminder(x);
     const card=[...document.querySelectorAll('.card')].find(el=>el.querySelector('[onclick*="toggleItem(\''+id+'\')"]'));
     render();
     if(x.done){
@@ -887,4 +889,5 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
   };
   render();
+  scheduleAllNativeReminders();
 })();

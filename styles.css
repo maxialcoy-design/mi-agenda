@@ -358,3 +358,16 @@ input,textarea,select{background:#142019!important;border-color:#3a5940!importan
  .today-stat span{font-size:9px!important}
 }
 @media(prefers-reduced-motion:reduce){.pokeball-confirm{animation:none!important}}
+
+
+/* Ajustes de la vista Tareas y navegación centrada en Hoy */
+.bottom-nav{justify-content:space-evenly!important}
+.bottom-nav button{max-width:33.333%;flex:1}
+.bottom-nav button[data-view="today"]{font-weight:850;transform:scale(1.04)}
+.tasks-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 2px 18px;padding:13px 14px;border:1px solid #3b5740;border-radius:17px;background:#1b2a20}
+.tasks-toolbar>div b{display:block;font-size:15px}
+.tasks-toolbar>div small{display:block;color:#a9bea9;font-size:11px;margin-top:3px}
+.sort-control{margin:0;min-width:52%;font-size:11px;color:#b8cdb8}
+.sort-control select{margin-top:5px;padding:9px 10px;font-size:12px;border-radius:11px}
+.tasks-intro{background:linear-gradient(120deg,#304b35,#26372c)!important}
+@media(max-width:390px){.tasks-toolbar{align-items:flex-start;flex-direction:column}.sort-control{width:100%}}

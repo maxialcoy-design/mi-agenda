@@ -148,17 +148,5 @@
   </dialog>
 
   <script src="app.js?v=1.0.16"></script>
-<script>
-  window.addEventListener("load", function () {
-    setTimeout(function () {
-      try {
-        var updater = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater;
-        if (updater && typeof updater.notifyAppReady === "function") {
-          updater.notifyAppReady().catch(function (error) { console.warn("Capgo ready:", error); });
-        }
-      } catch (error) { console.warn("Capgo updater no disponible:", error); }
-    }, 1200);
-  });
-</script>
 </body>
 </html>

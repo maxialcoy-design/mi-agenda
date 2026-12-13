@@ -20,68 +20,37 @@ function base64urlToUint8Array(base64url){
 }
 
 async function setupPush(){
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
-    throw new Error('Este navegador no admite notificaciones push.');
+  if(window.NativeNotifications && window.Capacitor?.isNativePlatform?.()){
+    const result=await window.NativeNotifications.requestPermissions();
+    if(result?.display!=='granted') throw new Error('Permiso de notificaciones no concedido.');
+    return 'native';
   }
-  if(Notification.permission!=='granted'){
-    const permission=await Notification.requestPermission();
-    if(permission!=='granted') throw new Error('Permiso de notificaciones no concedido.');
-  }
-  const reg=await navigator.serviceWorker.ready;
-  let subscription=await reg.pushManager.getSubscription();
-  if(!subscription){
-    const r=await fetch(PUSH_URL+'/public-key',{cache:'no-store'});
-    if(!r.ok) throw new Error('No se pudo obtener la clave VAPID.');
-    const data=await r.json();
-    subscription=await reg.pushManager.subscribe({
-      userVisibleOnly:true,
-      applicationServerKey:base64urlToUint8Array(data.publicKey)
-    });
-  }
-  const subJson=subscription.toJSON();
-  const response=await fetch(PUSH_URL+'/subscribe',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      endpoint:subJson.endpoint,
-      expirationTime:subJson.expirationTime||null,
-      keys:subJson.keys
-    })
-  });
-  if(!response.ok) throw new Error('No se pudo registrar el móvil en el servidor.');
-  const saved=await response.json();
-  localStorage.setItem(PUSH_SUB_KEY,String(saved.subscriptionId));
-  return saved.subscriptionId;
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Este navegador no admite notificaciones.');
+  if(Notification.permission!=='granted'){const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Permiso de notificaciones no concedido.');}
+  const reg=await navigator.serviceWorker.ready;let subscription=await reg.pushManager.getSubscription();
+  if(!subscription){const r=await fetch(PUSH_URL+'/public-key',{cache:'no-store'});if(!r.ok)throw new Error('No se pudo obtener la clave VAPID.');const data=await r.json();subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64urlToUint8Array(data.publicKey)});}
+  const subJson=subscription.toJSON();const response=await fetch(PUSH_URL+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:subJson.endpoint,expirationTime:subJson.expirationTime||null,keys:subJson.keys})});
+  if(!response.ok)throw new Error('No se pudo registrar el móvil en el servidor.');const saved=await response.json();localStorage.setItem(PUSH_SUB_KEY,String(saved.subscriptionId));return saved.subscriptionId;
 }
-
+function nativeNotificationId(taskId,suffix){let h=2166136261;const str=String(taskId)+':'+suffix;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (Math.abs(h)>>>0)%1900000000+1000;}
 async function scheduleRemoteReminder(x){
-  if(!x.reminder||!x.time) return;
-  try{
-    const subscriptionId=await setupPush();
-    const reminderMinutes=Number(x.reminderMinutes ?? DEFAULT_REMINDER_MINUTES);
-    const due=new Date(x.date+'T'+x.time+':00').getTime()-reminderMinutes*60000;
-    if(!Number.isFinite(due)||due<=Date.now()+5000) return;
-    await fetch(PUSH_URL+'/reminder',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        id:x.id,
-        subscriptionId:subscriptionId,
-        dueAt:due,
-        title:x.title,
-        itemTime:x.time
-      })
-    });
-  }catch(e){
-    console.warn('No se pudo programar el aviso push:',e);
+  if(!x.reminder||!x.time||!x.date||x.unscheduled||x.done)return;
+  const due=new Date(x.date+'T'+x.time+':00');if(!Number.isFinite(due.getTime())||due.getTime()<=Date.now()+5000)return;
+  if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){
+    try{
+      const earlyMinutes=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES);
+      const notifications=[{id:nativeNotificationId(x.id,'exact'),title:x.title,body:'Es la hora de tu tarea.',scheduleAt:due.toISOString(),extra:{taskId:x.id,kind:'exact'}}];
+      if(earlyMinutes>0){const early=new Date(due.getTime()-earlyMinutes*60000);if(early.getTime()>Date.now()+5000)notifications.push({id:nativeNotificationId(x.id,'early'),title:'Próximamente: '+x.title,body:'Tu tarea es a las '+x.time+'.',scheduleAt:early.toISOString(),extra:{taskId:x.id,kind:'early'}});}
+      await window.NativeNotifications.schedule(notifications);
+    }catch(e){console.warn('No se pudo programar la notificación local:',e);}return;
   }
+  try{const subscriptionId=await setupPush();const mins=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES),dueAt=due.getTime()-mins*60000;if(dueAt<=Date.now()+5000)return;await fetch(PUSH_URL+'/reminder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,subscriptionId,dueAt,title:x.title,itemTime:x.time})});}catch(e){console.warn('No se pudo programar el aviso push:',e);}
 }
-
 async function deleteRemoteReminder(id){
-  try{
-    await fetch(PUSH_URL+'/reminder?id='+encodeURIComponent(id),{method:'DELETE'});
-  }catch(e){}
+  if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){try{await window.NativeNotifications.cancel([nativeNotificationId(id,'exact'),nativeNotificationId(id,'early')]);}catch(e){console.warn(e);}return;}
+  try{await fetch(PUSH_URL+'/reminder?id='+encodeURIComponent(id),{method:'DELETE'});}catch(e){}
 }
+async function scheduleAllNativeReminders(){if(!window.NativeNotifications||!window.Capacitor?.isNativePlatform?.())return;for(const x of items){if(x.reminder&&!x.done)await scheduleRemoteReminder(x);}}
 
 function fmtDate(s){return new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'}).format(new Date(s+'T12:00:00'))}
 function esc(s){return String(s||'').replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#039;'}[m]))}
@@ -563,41 +532,25 @@ function deleteItem(id){
   showUndoDelete(snapshot);
 }
 
-function saveDailyTime(value){localStorage.setItem('dailyTime',value)}
+function saveDailyTime(value){localStorage.setItem('dailyTime',value);if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()&&notificationsAreOn())window.NativeNotifications.scheduleDaily(value).catch(console.warn)}
 function dailyNotificationText(){
   const todayItems=items.filter(x=>getAgendaDate(x)===today).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
   if(!todayItems.length) return 'Hoy no tienes nada programado. ☀️';
   const names=todayItems.slice(0,5).map(x=>`${x.time?x.time+' · ':''}${x.title}`).join(' | ');
   return `Hoy tienes ${todayItems.length} ${todayItems.length===1?'cosa':'cosas'}: ${names}`;
 }
-function checkDailyNotification(){
-  if(localStorage.getItem('dailyNotifications')!=='1'||!('Notification' in window)||Notification.permission!=='granted') return;
-  const t=localStorage.getItem('dailyTime')||'08:00';
-  const now=new Date();
-  const key=now.toISOString().slice(0,10);
-  if(now.getHours()===Number(t.split(':')[0])&&now.getMinutes()===Number(t.split(':')[1])&&localStorage.getItem('dailySent')!==key){
-    new Notification('Mi Agenda', {body:dailyNotificationText()});
-    localStorage.setItem('dailySent',key);
-  }
-}
+
+async function checkDailyNotification(){if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.())return;if(localStorage.getItem('dailyNotifications')!=='1'||!('Notification' in window)||Notification.permission!=='granted')return;const t=localStorage.getItem('dailyTime')||'08:00',now=new Date(),key=now.toISOString().slice(0,10);if(now.getHours()===Number(t.split(':')[0])&&now.getMinutes()===Number(t.split(':')[1])&&localStorage.getItem('dailySent')!==key){new Notification('Mi Agenda',{body:dailyNotificationText()});localStorage.setItem('dailySent',key);}}
 setInterval(checkDailyNotification,30000);
 
+
+
 async function requestNotifications(){
-  if(!('Notification' in window)){alert('Este navegador no admite notificaciones.');return}
-  try{
-    await setupPush();
-    localStorage.setItem('dailyNotifications','1');
-    localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');
-    alert('Notificaciones activadas 🔔');
-    updateMenuStatus();
-    }catch(e){
-    console.error('Error al activar notificaciones:',e);
-    alert('Error al activar las notificaciones:\n\n'+(e?.message||String(e))+'\n\nPermiso: '+Notification.permission);
-  }
+ try{await setupPush();localStorage.setItem('dailyNotifications','1');localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){await scheduleAllNativeReminders();await window.NativeNotifications.scheduleDaily(localStorage.getItem('dailyTime'));}alert('Notificaciones activadas 🔔');updateMenuStatus();}
+ catch(e){console.error('Error al activar notificaciones:',e);alert('No se han podido activar las notificaciones:\n\n'+(e?.message||String(e)));}
 }
-function notificationsAreOn(){
-  return ('Notification' in window && Notification.permission==='granted' && localStorage.getItem('dailyNotifications')==='1');
-}
+function notificationsAreOn(){if(window.Capacitor?.isNativePlatform?.())return localStorage.getItem('dailyNotifications')==='1';return ('Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('dailyNotifications')==='1');}
+
 function updateMenuStatus(){
   const on=notificationsAreOn();
   const icon=$('menuNotificationIcon');
@@ -609,6 +562,7 @@ async function toggleNotificationsFromMenu(){
   if(notificationsAreOn()){
     if(!confirm('Las notificaciones están activadas. ¿Quieres desactivarlas?')) return;
     localStorage.setItem('dailyNotifications','0');
+    if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.())await window.NativeNotifications.cancel([1999999999]);
     alert('Notificaciones desactivadas 🔕');
     updateMenuStatus();
     menuDialog.close();
@@ -652,8 +606,7 @@ $('addBtn').onclick=()=>addDialog.showModal();
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=5');
 installReminderControls();
-updateMenuStatus();
-render();
+updateMenuStatus(); // render único al final, después de registrar las vistas
 
 /* ==========================================================
    Mi Agenda 1.0.14 — pulido y funciones de uso diario

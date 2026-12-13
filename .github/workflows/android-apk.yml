@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2 APK - tareas futuras
+name: Build Mi Agenda 0.2 APK - botón Hoy destacado
 
 on:
   workflow_dispatch:

@@ -1,0 +1,11 @@
+{
+  "appId": "com.maxialcoy.miagenda",
+  "appName": "Mi Agenda",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config",
+      "iconColor": "#65783b"
+    }
+  }
+}

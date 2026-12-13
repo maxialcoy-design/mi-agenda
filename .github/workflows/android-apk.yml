@@ -49,8 +49,16 @@ jobs:
           cp katana.mp3 www/
           cp -R icons www/icons
 
-      - name: Instalar Capacitor y notificaciones locales
+      - name: Preparar icono oficial de la aplicación
+        run: |
+          mkdir -p assets
+          cp icons/icon-512.png assets/icon.png
+
+      - name: Instalar Capacitor, iconos y notificaciones locales
         run: npm install
+
+      - name: Generar iconos Android desde el logo oficial
+        run: npx capacitor-assets generate --android
 
       - name: Crear proyecto Android
         run: npx cap add android

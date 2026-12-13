@@ -60,6 +60,9 @@ jobs:
       - name: Generar iconos Android desde el logo oficial
         run: npx capacitor-assets generate --android
 
+      - name: Compilar puente nativo de notificaciones
+        run: npm run build:native-bridge
+
       - name: Crear proyecto Android
         run: npx cap add android
 

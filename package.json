@@ -4,7 +4,8 @@
   "private": true,
   "description": "Mi Agenda Android",
   "scripts": {
-    "build:android": "npx cap sync android"
+    "build:android": "npx cap sync android",
+    "build:native-bridge": "esbuild native-notifications.js --bundle --platform=browser --format=iife --outfile=www/native-notifications.bundle.js"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3",
@@ -13,6 +14,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
-    "@capacitor/assets": "^3.0.5"
+    "@capacitor/assets": "^3.0.5",
+    "esbuild": "^0.25.0"
   }
 }

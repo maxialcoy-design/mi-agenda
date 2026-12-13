@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2 APK - diseño renovado
+name: Build Mi Agenda 0.2 APK - tareas futuras
 
 on:
   workflow_dispatch:

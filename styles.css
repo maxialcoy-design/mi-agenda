@@ -371,3 +371,55 @@ input,textarea,select{background:#142019!important;border-color:#3a5940!importan
 .sort-control select{margin-top:5px;padding:9px 10px;font-size:12px;border-radius:11px}
 .tasks-intro{background:linear-gradient(120deg,#304b35,#26372c)!important}
 @media(max-width:390px){.tasks-toolbar{align-items:flex-start;flex-direction:column}.sort-control{width:100%}}
+
+
+/* Mi Agenda 0.2 — Hoy como botón principal central */
+.bottom-nav{
+  height:calc(78px + env(safe-area-inset-bottom))!important;
+  align-items:center!important;
+  padding:4px 10px env(safe-area-inset-bottom)!important;
+  overflow:visible!important;
+}
+.bottom-nav button{
+  position:relative;
+  min-height:58px;
+  justify-content:center!important;
+  gap:3px!important;
+  font-size:11px!important;
+  opacity:.86;
+  transition:transform .18s ease,opacity .18s ease;
+}
+.bottom-nav button[data-view="today"]{
+  opacity:1!important;
+  transform:translateY(-13px) scale(1.08)!important;
+  z-index:2;
+  color:#eaffdf!important;
+  font-weight:900!important;
+}
+.bottom-nav button[data-view="today"] span{
+  width:54px;height:54px;
+  display:grid;place-items:center;
+  border-radius:50%;
+  font-size:27px!important;
+  line-height:1;
+  background:linear-gradient(145deg,#a1e77c 0%,#69b64d 55%,#397b35 100%);
+  color:#10200f;
+  border:3px solid #d5f6c3;
+  box-shadow:0 5px 0 #294e2a,0 8px 20px #0009,0 0 0 5px rgba(139,211,105,.14);
+}
+.bottom-nav button[data-view="today"].active span{
+  box-shadow:0 5px 0 #294e2a,0 8px 22px #0009,0 0 0 6px rgba(139,211,105,.23),0 0 25px rgba(143,220,108,.22);
+}
+.bottom-nav button[data-view="today"]{
+  text-shadow:0 1px 5px #000;
+}
+.bottom-nav button:not([data-view="today"]) span{
+  font-size:20px!important;
+  opacity:.9;
+}
+@media(max-width:480px){
+  .bottom-nav button[data-view="today"] span{width:56px;height:56px;font-size:28px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .bottom-nav button{transition:none}
+}

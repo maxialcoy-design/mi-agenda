@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2 APK - botón Hoy destacado
+name: Build Mi Agenda 0.2 APK - primera versión instalable
 
 on:
   workflow_dispatch:

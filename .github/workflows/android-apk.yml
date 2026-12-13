@@ -49,8 +49,16 @@ jobs:
           cp katana.mp3 www/
           cp -R icons www/icons
 
-      - name: Instalar Capacitor y notificaciones locales
+      - name: Preparar icono oficial de la aplicación
+        run: |
+          mkdir -p assets
+          cp icons/icon-512.png assets/icon.png
+
+      - name: Instalar Capacitor, iconos y actualizaciones OTA
         run: npm install
+
+      - name: Generar iconos Android desde el logo oficial
+        run: npx capacitor-assets generate --android
 
       - name: Crear proyecto Android
         run: npx cap add android
@@ -63,6 +71,12 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Publicar actualización OTA en Capgo
+        if: ${{ secrets.CAPGO_APIKEY != '' }}
+        env:
+          CAPGO_APIKEY: ${{ secrets.CAPGO_APIKEY }}
+        run: npx @capgo/cli@latest bundle upload com.maxialcoy.miagenda --path ./www --channel production --auto-bump patch --apikey "$CAPGO_APIKEY"
 
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4

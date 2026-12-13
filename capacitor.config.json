@@ -6,6 +6,13 @@
     "LocalNotifications": {
       "smallIcon": "ic_stat_icon_config",
       "iconColor": "#65783b"
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": "atBackground",
+      "defaultChannel": "production",
+      "appReadyTimeout": 20000,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true
     }
   }
 }

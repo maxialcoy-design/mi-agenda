@@ -863,3 +863,75 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   // Evita que el formulario restaure fecha obligatoria al abrir una tarea nueva.
   installUnscheduledOption();
 })();
+
+
+/* Mi Agenda 0.2 — estructura final de pestañas y listado de próximas tareas */
+(function agendaTasksView(){
+  // El orden visual de las pestañas es Calendario | Hoy | Tareas.
+  document.querySelectorAll('.bottom-nav button').forEach(b=>{
+    b.onclick=()=>{
+      currentView=b.dataset.view;
+      document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===currentView));
+      render();
+    };
+  });
+
+  // Hoy contiene solo lo que corresponde al día actual.
+  renderToday=function(app){
+    const todays=items.filter(x=>!x.unscheduled&&getAgendaDate(x)===today).sort(sortAgenda);
+    const pending=todays.filter(x=>!x.done).length,done=todays.filter(x=>x.done).length;
+    const overdue=todays.filter(isOverdue).length;
+    const dateLabel=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+    app.innerHTML=
+      '<div class="today-hero"><div class="muted">'+dateLabel+'</div><h2>'+
+      (todays.length?'Tienes '+todays.length+' '+(todays.length===1?'cosa':'cosas')+' para hoy':'No tienes nada para hoy 🎉')+
+      '</h2><p>'+(todays.length?'Aquí tienes lo que toca hacer hoy.':'Disfruta del día o añade algo con el botón +.')+'</p></div>'+
+      '<div class="today-summary"><div class="today-stat"><b>'+todays.length+'</b><span>TOTAL</span></div><div class="today-stat"><b>'+pending+'</b><span>PENDIENTES</span></div><div class="today-stat"><b>'+done+'</b><span>HECHAS</span></div></div>'+
+      (overdue?'<div class="muted" style="margin:0 4px 8px">⚠️ '+overdue+' '+(overdue===1?'tarea atrasada':'tareas atrasadas')+'</div>':'')+
+      '<div class="section-title"><h2>Tu día</h2></div>'+
+      (todays.length?todays.map(itemHtml13).join(''):'<div class="card empty">✨ Día libre. No tienes tareas para hoy.</div>');
+  };
+
+  // Tareas incluye todo lo futuro y lo que aún no tiene fecha.
+  window.tasksSortMode=window.tasksSortMode||'date';
+  renderTasks=function(app){
+    const undated=items.filter(x=>x.unscheduled&&!x.done);
+    const future=items.filter(x=>!x.unscheduled&&x.date&&getAgendaDate(x)>today);
+    const completed=items.filter(x=>(x.unscheduled||x.date>today)&&x.done);
+    const mode=window.tasksSortMode;
+    const rank={urgent:0,priority:1,normal:2,flexible:3};
+    const sortList=(arr)=>arr.sort((a,b)=>{
+      if(mode==='priority') return (rank[a.priority||'normal']-rank[b.priority||'normal'])||((a.date||'9999').localeCompare(b.date||'9999'))||sortAgenda(a,b);
+      if(mode==='title') return a.title.localeCompare(b.title,'es');
+      return (a.date||'9999').localeCompare(b.date||'9999')||(a.time||'99:99').localeCompare(b.time||'99:99')||sortAgenda(a,b);
+    });
+    const planned=sortList([...future]);
+    const noDate=sortList([...undated]);
+    const grouped={};
+    planned.forEach(x=>(grouped[getAgendaDate(x)] ||= []).push(x));
+    const sections=Object.keys(grouped).sort((a,b)=>mode==='date'?a.localeCompare(b):'').map(d=>
+      '<section class="task-day"><div class="task-day-title"><div>'+labelForAgendaDay(d)+'</div><span>'+grouped[d].length+' '+(grouped[d].length===1?'tarea':'tareas')+'</span></div>'+
+      grouped[d].map(itemHtml13).join('')+'</section>'
+    ).join('');
+    const completedHtml=completed.length?
+      '<details class="completed-tasks"><summary>Completadas ('+completed.length+')</summary>'+completed.map(itemHtml13).join('')+'</details>':'';
+    app.innerHTML=
+      '<div class="tasks-intro"><span>🌿</span><div><h2>Próximas tareas</h2><p>Todo lo que tienes pendiente para los próximos días, organizado para que no se te escape nada.</p></div></div>'+
+      '<div class="tasks-toolbar"><div><b>'+future.length+' '+(future.length===1?'programada':'programadas')+'</b><small>'+(undated.length?undated.length+' sin fecha':'')+'</small></div>'+
+      '<label class="sort-control">Ordenar por<select aria-label="Ordenar tareas" onchange="window.tasksSortMode=this.value;render()">'+
+      '<option value="date" '+(mode==='date'?'selected':'')+'>Fecha (próxima primero)</option>'+
+      '<option value="priority" '+(mode==='priority'?'selected':'')+'>Importancia</option>'+
+      '<option value="title" '+(mode==='title'?'selected':'')+'>Nombre A–Z</option></select></label></div>'+
+      (noDate.length?'<div class="section-title"><h2>Sin fecha</h2><span class="muted">'+noDate.length+' pendientes</span></div>'+noDate.map(itemHtml13).join(''):'')+
+      (planned.length?'<div class="section-title"><h2>Próximamente</h2></div>'+sections:'<div class="card empty">No tienes tareas programadas para otros días.</div>')+
+      completedHtml;
+  };
+
+  // Mantiene el título y el estado de selección coherentes al renderizar o abrir una vista.
+  const oldRender02=render;
+  render=function(){
+    oldRender02();
+    document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
+  };
+  render();
+})();

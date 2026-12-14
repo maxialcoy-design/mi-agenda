@@ -1,4 +1,5 @@
 name: Build Mi Agenda 0.2.5 APK - logo lápiz y Poké Ball
+# Build nativo regenerado con los recursos de icono corregidos.
 
 on:
   workflow_dispatch:

@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2.4 APK - icono original
+name: Build Mi Agenda 0.2.5 APK - logo lápiz y Poké Ball
 
 on:
   workflow_dispatch:
@@ -54,6 +54,7 @@ jobs:
         run: |
           mkdir -p assets
           cp icons/icon-512.png assets/icon.png
+          cp icons/splash-icon.png assets/splash.png
 
       - name: Instalar Capacitor, iconos y notificaciones locales
         run: npm install
@@ -79,7 +80,7 @@ jobs:
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4
         with:
-          name: Mi-Agenda-0.2.4-APK
+          name: Mi-Agenda-0.2.5-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

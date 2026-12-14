@@ -2,6 +2,13 @@
   "appId": "com.maxialcoy.miagenda",
   "appName": "Mi Agenda",
   "webDir": "www",
+  "server": {
+    "url": "https://maxialcoy-design.github.io/mi-agenda/",
+    "cleartext": false,
+    "allowNavigation": [
+      "maxialcoy-design.github.io"
+    ]
+  },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_icon_config",

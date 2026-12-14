@@ -73,6 +73,7 @@
   <dialog id="menuDialog">
     <div class="dialog-card menu-card">
       <div class="dialog-head"><h2>Opciones</h2><button class="close" onclick="menuDialog.close()">×</button></div>
+      <div class="settings-row daily-digest-time"><div><b>Resumen diario</b><div class="muted">Aviso con tus tareas del día</div></div><input id="dailyDigestTime" class="time-input" type="time" value="08:00" onchange="saveDailyTime(this.value)"></div>
       <div class="menu-status">
         <span id="menuNotificationIcon">🔕</span>
         <div><b>Notificaciones</b><small id="menuNotificationText">Desactivadas</small></div>
@@ -148,6 +149,6 @@
   </dialog>
 
   <script src="native-notifications.bundle.js"></script>
-  <script src="app.js?v=0.2.1"></script>
+  <script src="app.js?v=0.2.2"></script>
 </body>
 </html>

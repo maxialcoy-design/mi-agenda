@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2.2 APK - inicio y avisos diarios
+name: Build Mi Agenda 0.2.3 APK - actualizador web
 
 on:
   workflow_dispatch:
@@ -79,7 +79,7 @@ jobs:
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4
         with:
-          name: Mi-Agenda-0.2.2-APK
+          name: Mi-Agenda-0.2.3-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

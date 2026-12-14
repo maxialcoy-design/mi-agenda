@@ -17,42 +17,53 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: mi-agenda-pages
+  group: mi-agenda-web-update
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar código
+      - name: Descargar versión de desarrollo
         uses: actions/checkout@v4
+        with:
+          ref: version/0.2
+          path: source
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Preparar archivos web
+      - name: Preparar archivos web actualizados
+        working-directory: source
         run: |
           npm install
-          mkdir -p site
-          cp index.html app.js styles.css manifest.json sw.js katana.mp3 site/
-          cp -R icons site/icons
-          npx esbuild native-notifications.js --bundle --platform=browser --format=iife --outfile=site/native-notifications.bundle.js
+          mkdir -p ../site
+          cp index.html app.js styles.css manifest.json sw.js katana.mp3 ../site/
+          cp -R icons ../site/icons
+          npx esbuild native-notifications.js --bundle --platform=browser --format=iife --outfile=../site/native-notifications.bundle.js
 
-      - name: Subir sitio
-        uses: actions/upload-pages-artifact@v3
+      - name: Descargar rama publicada de GitHub Pages
+        uses: actions/checkout@v4
         with:
-          path: site
+          ref: main
+          path: published
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publicar en GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Actualizar archivos publicados
+        run: |
+          cp -R site/. published/
+          cd published
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html app.js styles.css manifest.json sw.js katana.mp3 icons native-notifications.bundle.js
+          if git diff --cached --quiet; then
+            echo "No hay cambios web que publicar."
+          else
+            git commit -m "Publicar actualización web de Mi Agenda"
+            git push origin main
+          fi

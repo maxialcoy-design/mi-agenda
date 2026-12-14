@@ -40,6 +40,7 @@ async function scheduleRemoteReminder(x){
     try{
       await setupPush();
       const earlyMinutes=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES);
+      await window.NativeNotifications.cancel([nativeNotificationId(x.id,'exact'),nativeNotificationId(x.id,'early')]);
       const notifications=[{id:nativeNotificationId(x.id,'exact'),title:x.title,body:'Es la hora de tu tarea.',scheduleAt:due.toISOString(),extra:{taskId:x.id,kind:'exact'}}];
       if(earlyMinutes>0){const early=new Date(due.getTime()-earlyMinutes*60000);if(early.getTime()>Date.now()+5000)notifications.push({id:nativeNotificationId(x.id,'early'),title:'Próximamente: '+x.title,body:'Tu tarea es a las '+x.time+'.',scheduleAt:early.toISOString(),extra:{taskId:x.id,kind:'early'}});}
       await window.NativeNotifications.schedule(notifications);
@@ -361,6 +362,8 @@ installReminderControls();
   $('date').value=today;
   $('time').value='';
   $('reminderMinutes').value='120';
+  $('reminder').checked=true;
+  updateFormType();
   $('formDialog').showModal();
 }
 function updateFormType(){
@@ -525,6 +528,7 @@ function deleteItem(id){
   deleteRemoteReminder(id);
   items=items.filter(item=>item.id!==id);
   localStorage.setItem(KEY,JSON.stringify(items));
+  scheduleDailyAgendaDigest();
 
   if(card) playDeleteKatanaAnimation(card);
   else render();
@@ -533,7 +537,25 @@ function deleteItem(id){
   showUndoDelete(snapshot);
 }
 
-function saveDailyTime(value){localStorage.setItem('dailyTime',value);if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()&&notificationsAreOn())window.NativeNotifications.scheduleDaily(value).catch(console.warn)}
+function saveDailyTime(value){localStorage.setItem('dailyTime',value);if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()&&notificationsAreOn())scheduleDailyAgendaDigest().catch(console.warn)}
+function agendaDigestForDate(dateKeyValue){
+ const dayItems=items.filter(x=>!x.done&&!x.unscheduled&&getAgendaDate(x)===dateKeyValue).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
+ if(!dayItems.length)return 'No tienes tareas programadas para hoy. ☀️';
+ const names=dayItems.slice(0,5).map(x=>(x.time?x.time+' · ':'')+x.title).join(' | ');
+ return 'Tienes '+dayItems.length+' '+(dayItems.length===1?'tarea':'tareas')+': '+names+(dayItems.length>5?' y '+(dayItems.length-5)+' más.':'');
+}
+async function scheduleDailyAgendaDigest(){
+ if(!window.NativeNotifications||!window.Capacitor?.isNativePlatform?.()||!notificationsAreOn())return;
+ const [hour,minute]=String(localStorage.getItem('dailyTime')||'08:00').split(':').map(Number);
+ const days=[];
+ for(let offset=0;offset<21;offset++){
+   const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+offset);
+   const dateKeyValue=iso(d),at=new Date(d);at.setHours(hour,minute,0,0);
+   if(at.getTime()<=Date.now()+30000)continue;
+   days.push({id:1990000000+offset,title:'Mi Agenda · '+new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short'}).format(d),body:agendaDigestForDate(dateKeyValue),scheduleAt:at.toISOString(),extra:{kind:'daily-digest',date:dateKeyValue}});
+ }
+ await window.NativeNotifications.scheduleDaily(days);
+}
 function dailyNotificationText(){
   const todayItems=items.filter(x=>getAgendaDate(x)===today).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
   if(!todayItems.length) return 'Hoy no tienes nada programado. ☀️';
@@ -563,7 +585,7 @@ async function toggleNotificationsFromMenu(){
   if(notificationsAreOn()){
     if(!confirm('Las notificaciones están activadas. ¿Quieres desactivarlas?')) return;
     localStorage.setItem('dailyNotifications','0');
-    if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.())await window.NativeNotifications.cancel([1999999999]);
+    if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.())await window.NativeNotifications.cancelDaily();
     alert('Notificaciones desactivadas 🔕');
     updateMenuStatus();
     menuDialog.close();
@@ -788,6 +810,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     const x=items.find(i=>i.id===id);if(!x)return;
     x.done=!x.done;saveWithAutoBackup();
     if(x.done)deleteRemoteReminder(id);else scheduleRemoteReminder(x);
+    scheduleDailyAgendaDigest();
     const card=[...document.querySelectorAll('.card')].find(el=>el.querySelector('[onclick*="toggleItem(\''+id+'\')"]'));
     render();
     if(x.done){
@@ -888,6 +911,26 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     oldRender02();
     document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
   };
-  render();
+  const renderInitialHome=()=>{
+    try{
+      if(!currentView)currentView='today';
+      render();
+      const app=document.getElementById('app');
+      if(app&&!app.children.length)throw new Error('La pantalla principal no se ha dibujado.');
+    }catch(error){
+      console.error('Error al iniciar Mi Agenda:',error);
+      const app=document.getElementById('app');
+      if(app)app.innerHTML='<div class="card empty">No se ha podido cargar la pantalla. Vuelve a abrir Mi Agenda.</div>';
+    }
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',renderInitialHome,{once:true});
+  else renderInitialHome();
+  window.addEventListener('pageshow',renderInitialHome);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderInitialHome();scheduleAllNativeReminders();scheduleDailyAgendaDigest();}});
+  const previousSave02=save;
+  save=function(){previousSave02();if(notificationsAreOn()){scheduleAllNativeReminders();scheduleDailyAgendaDigest();}};
+  const previousSaveBackup02=saveWithAutoBackup;
+  saveWithAutoBackup=function(){previousSaveBackup02();if(notificationsAreOn()){scheduleAllNativeReminders();scheduleDailyAgendaDigest();}};
   scheduleAllNativeReminders();
+  scheduleDailyAgendaDigest();
 })();

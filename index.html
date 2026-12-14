@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#252923">
+  <meta name="theme-color" content="#101712">
   <meta name="description" content="Mi Agenda: tareas, recordatorios y calendario.">
   <link rel="manifest" href="manifest.json?v=1.0.16">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png?v=1.0.16">
@@ -56,9 +56,9 @@
   <button class="fab" id="addBtn" aria-label="Añadir">＋</button>
 
   <nav class="bottom-nav">
-    <button data-view="today" class="active"><span>🏠</span>Hoy</button>
     <button data-view="calendar"><span>📅</span>Calendario</button>
-    <button data-view="tasks"><span>✅</span>Agenda</button>
+    <button data-view="today" class="active"><span>🏠</span>Hoy</button>
+    <button data-view="tasks"><span>🌿</span>Tareas</button>
   </nav>
 
   <dialog id="addDialog">
@@ -73,6 +73,7 @@
   <dialog id="menuDialog">
     <div class="dialog-card menu-card">
       <div class="dialog-head"><h2>Opciones</h2><button class="close" onclick="menuDialog.close()">×</button></div>
+      <div class="settings-row daily-digest-time"><div><b>Resumen diario</b><div class="muted">Aviso con tus tareas del día</div></div><input id="dailyDigestTime" class="time-input" type="time" value="08:00" onchange="saveDailyTime(this.value)"></div>
       <div class="menu-status">
         <span id="menuNotificationIcon">🔕</span>
         <div><b>Notificaciones</b><small id="menuNotificationText">Desactivadas</small></div>
@@ -147,6 +148,7 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=1.0.16"></script>
+  <script src="native-notifications.bundle.js"></script>
+  <script src="app.js?v=0.2.2"></script>
 </body>
 </html>

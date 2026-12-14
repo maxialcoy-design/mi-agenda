@@ -19,69 +19,41 @@ function base64urlToUint8Array(base64url){
   return bytes;
 }
 
+function isNativeNotifications(){return !!(window.NativeNotifications?.isNative?.()||window.Capacitor?.isNativePlatform?.());}
 async function setupPush(){
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
-    throw new Error('Este navegador no admite notificaciones push.');
+  if(window.NativeNotifications && isNativeNotifications()){
+    const result=await window.NativeNotifications.requestPermissions();
+    if(result?.display!=='granted') throw new Error('Permiso de notificaciones no concedido.');
+    return 'native';
   }
-  if(Notification.permission!=='granted'){
-    const permission=await Notification.requestPermission();
-    if(permission!=='granted') throw new Error('Permiso de notificaciones no concedido.');
-  }
-  const reg=await navigator.serviceWorker.ready;
-  let subscription=await reg.pushManager.getSubscription();
-  if(!subscription){
-    const r=await fetch(PUSH_URL+'/public-key',{cache:'no-store'});
-    if(!r.ok) throw new Error('No se pudo obtener la clave VAPID.');
-    const data=await r.json();
-    subscription=await reg.pushManager.subscribe({
-      userVisibleOnly:true,
-      applicationServerKey:base64urlToUint8Array(data.publicKey)
-    });
-  }
-  const subJson=subscription.toJSON();
-  const response=await fetch(PUSH_URL+'/subscribe',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      endpoint:subJson.endpoint,
-      expirationTime:subJson.expirationTime||null,
-      keys:subJson.keys
-    })
-  });
-  if(!response.ok) throw new Error('No se pudo registrar el móvil en el servidor.');
-  const saved=await response.json();
-  localStorage.setItem(PUSH_SUB_KEY,String(saved.subscriptionId));
-  return saved.subscriptionId;
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Este navegador no admite notificaciones.');
+  if(Notification.permission!=='granted'){const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('Permiso de notificaciones no concedido.');}
+  const reg=await navigator.serviceWorker.ready;let subscription=await reg.pushManager.getSubscription();
+  if(!subscription){const r=await fetch(PUSH_URL+'/public-key',{cache:'no-store'});if(!r.ok)throw new Error('No se pudo obtener la clave VAPID.');const data=await r.json();subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64urlToUint8Array(data.publicKey)});}
+  const subJson=subscription.toJSON();const response=await fetch(PUSH_URL+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:subJson.endpoint,expirationTime:subJson.expirationTime||null,keys:subJson.keys})});
+  if(!response.ok)throw new Error('No se pudo registrar el móvil en el servidor.');const saved=await response.json();localStorage.setItem(PUSH_SUB_KEY,String(saved.subscriptionId));return saved.subscriptionId;
 }
-
+function nativeNotificationId(taskId,suffix){let h=2166136261;const str=String(taskId)+':'+suffix;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (Math.abs(h)>>>0)%1900000000+1000;}
 async function scheduleRemoteReminder(x){
-  if(!x.reminder||!x.time) return;
-  try{
-    const subscriptionId=await setupPush();
-    const reminderMinutes=Number(x.reminderMinutes ?? DEFAULT_REMINDER_MINUTES);
-    const due=new Date(x.date+'T'+x.time+':00').getTime()-reminderMinutes*60000;
-    if(!Number.isFinite(due)||due<=Date.now()+5000) return;
-    await fetch(PUSH_URL+'/reminder',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        id:x.id,
-        subscriptionId:subscriptionId,
-        dueAt:due,
-        title:x.title,
-        itemTime:x.time
-      })
-    });
-  }catch(e){
-    console.warn('No se pudo programar el aviso push:',e);
+  if(!x.reminder||!x.time||!x.date||x.unscheduled||x.done)return;
+  const due=new Date(x.date+'T'+x.time+':00');if(!Number.isFinite(due.getTime())||due.getTime()<=Date.now()+5000)return;
+  if(window.NativeNotifications&&isNativeNotifications()){
+    try{
+      await setupPush();
+      const earlyMinutes=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES);
+      await window.NativeNotifications.cancel([nativeNotificationId(x.id,'exact'),nativeNotificationId(x.id,'early')]);
+      const notifications=[{id:nativeNotificationId(x.id,'exact'),title:x.title,body:'Es la hora de tu tarea.',scheduleAt:due.toISOString(),extra:{taskId:x.id,kind:'exact'}}];
+      if(earlyMinutes>0){const early=new Date(due.getTime()-earlyMinutes*60000);if(early.getTime()>Date.now()+5000)notifications.push({id:nativeNotificationId(x.id,'early'),title:'Próximamente: '+x.title,body:'Tu tarea es a las '+x.time+'.',scheduleAt:early.toISOString(),extra:{taskId:x.id,kind:'early'}});}
+      await window.NativeNotifications.schedule(notifications);
+    }catch(e){console.warn('No se pudo programar la notificación local:',e);}return;
   }
+  try{const subscriptionId=await setupPush();const mins=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES),dueAt=due.getTime()-mins*60000;if(dueAt<=Date.now()+5000)return;await fetch(PUSH_URL+'/reminder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,subscriptionId,dueAt,title:x.title,itemTime:x.time})});}catch(e){console.warn('No se pudo programar el aviso push:',e);}
 }
-
 async function deleteRemoteReminder(id){
-  try{
-    await fetch(PUSH_URL+'/reminder?id='+encodeURIComponent(id),{method:'DELETE'});
-  }catch(e){}
+  if(window.NativeNotifications&&isNativeNotifications()){try{await window.NativeNotifications.cancel([nativeNotificationId(id,'exact'),nativeNotificationId(id,'early')]);}catch(e){console.warn(e);}return;}
+  try{await fetch(PUSH_URL+'/reminder?id='+encodeURIComponent(id),{method:'DELETE'});}catch(e){}
 }
+async function scheduleAllNativeReminders(){if(!window.NativeNotifications||!isNativeNotifications())return;for(const x of items){if(x.reminder&&!x.done)await scheduleRemoteReminder(x);}}
 
 function fmtDate(s){return new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'}).format(new Date(s+'T12:00:00'))}
 function esc(s){return String(s||'').replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#039;'}[m]))}
@@ -97,8 +69,9 @@ function render(){
 function priorityLabel(p){
   return p==='flexible'?'🟢 Flexible':p==='priority'?'🟠 Prioritaria':p==='urgent'?'🔴 Muy importante':'⚪ Normal';
 }
-function isFlexible(x){return (x.priority||'normal')==='flexible' && !x.done;}
+function isFlexible(x){return !x.unscheduled && (x.priority||'normal')==='flexible' && !x.done;}
 function getAgendaDate(x){
+  if(x.unscheduled) return null;
   if(!isFlexible(x)) return x.date;
   const start=x.flexibleFrom||x.date;
   if(start<today) return today;
@@ -209,7 +182,7 @@ function renderCalendar(app){
   let cells='';
   for(let i=0;i<start;i++) cells+='<div class="day muted-day"></div>';
   for(let d=1;d<=days;d++){
-    const ds=iso(new Date(y,m,d)), count=items.filter(x=>getAgendaDate(x)===ds).length;
+    const ds=iso(new Date(y,m,d)), count=items.filter(x=>!x.unscheduled&&getAgendaDate(x)===ds).length;
     cells+=`<div class="day ${ds===today?'today':''}" onclick="calendarDay('${ds}')"><div class="daynum">${d}</div>${count?'<span class="dot"></span>'.repeat(Math.min(count,4)):''}</div>`;
   }
   app.innerHTML=`<div class="calendar-head"><h2>${new Intl.DateTimeFormat('es-ES',{month:'long',year:'numeric'}).format(first)}</h2><div class="month-nav"><button class="small-btn" onclick="changeMonth(-1)">‹</button><button class="small-btn" onclick="changeMonth(1)">›</button></div></div>
@@ -390,6 +363,8 @@ installReminderControls();
   $('date').value=today;
   $('time').value='';
   $('reminderMinutes').value='120';
+  $('reminder').checked=true;
+  updateFormType();
   $('formDialog').showModal();
 }
 function updateFormType(){
@@ -554,6 +529,7 @@ function deleteItem(id){
   deleteRemoteReminder(id);
   items=items.filter(item=>item.id!==id);
   localStorage.setItem(KEY,JSON.stringify(items));
+  scheduleDailyAgendaDigest();
 
   if(card) playDeleteKatanaAnimation(card);
   else render();
@@ -562,42 +538,45 @@ function deleteItem(id){
   showUndoDelete(snapshot);
 }
 
-function saveDailyTime(value){localStorage.setItem('dailyTime',value)}
+function saveDailyTime(value){localStorage.setItem('dailyTime',value);if(window.NativeNotifications&&isNativeNotifications()&&notificationsAreOn())scheduleDailyAgendaDigest().catch(console.warn)}
+function agendaDigestForDate(dateKeyValue){
+ const dayItems=items.filter(x=>!x.done&&!x.unscheduled&&getAgendaDate(x)===dateKeyValue).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
+ if(!dayItems.length)return 'No tienes tareas programadas para hoy. ☀️';
+ const names=dayItems.slice(0,5).map(x=>(x.time?x.time+' · ':'')+x.title).join(' | ');
+ return 'Tienes '+dayItems.length+' '+(dayItems.length===1?'tarea':'tareas')+': '+names+(dayItems.length>5?' y '+(dayItems.length-5)+' más.':'');
+}
+async function scheduleDailyAgendaDigest(){
+ if(!window.NativeNotifications||!isNativeNotifications()||!notificationsAreOn())return;
+ const [hour,minute]=String(localStorage.getItem('dailyTime')||'08:00').split(':').map(Number);
+ const days=[];
+ for(let offset=0;offset<21;offset++){
+   const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+offset);
+   const dateKeyValue=iso(d),at=new Date(d);at.setHours(hour,minute,0,0);
+   if(at.getTime()<=Date.now()+30000)continue;
+   days.push({id:1990000000+offset,title:'Mi Agenda · '+new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short'}).format(d),body:agendaDigestForDate(dateKeyValue),scheduleAt:at.toISOString(),extra:{kind:'daily-digest',date:dateKeyValue}});
+ }
+ await window.NativeNotifications.scheduleDaily(days);
+}
 function dailyNotificationText(){
   const todayItems=items.filter(x=>getAgendaDate(x)===today).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
   if(!todayItems.length) return 'Hoy no tienes nada programado. ☀️';
   const names=todayItems.slice(0,5).map(x=>`${x.time?x.time+' · ':''}${x.title}`).join(' | ');
   return `Hoy tienes ${todayItems.length} ${todayItems.length===1?'cosa':'cosas'}: ${names}`;
 }
-function checkDailyNotification(){
-  if(localStorage.getItem('dailyNotifications')!=='1'||!('Notification' in window)||Notification.permission!=='granted') return;
-  const t=localStorage.getItem('dailyTime')||'08:00';
-  const now=new Date();
-  const key=now.toISOString().slice(0,10);
-  if(now.getHours()===Number(t.split(':')[0])&&now.getMinutes()===Number(t.split(':')[1])&&localStorage.getItem('dailySent')!==key){
-    new Notification('Mi Agenda', {body:dailyNotificationText()});
-    localStorage.setItem('dailySent',key);
-  }
-}
+
+async function checkDailyNotification(){if(window.NativeNotifications&&isNativeNotifications())return;if(localStorage.getItem('dailyNotifications')!=='1'||!('Notification' in window)||Notification.permission!=='granted')return;const t=localStorage.getItem('dailyTime')||'08:00',now=new Date(),key=now.toISOString().slice(0,10);if(now.getHours()===Number(t.split(':')[0])&&now.getMinutes()===Number(t.split(':')[1])&&localStorage.getItem('dailySent')!==key){new Notification('Mi Agenda',{body:dailyNotificationText()});localStorage.setItem('dailySent',key);}}
 setInterval(checkDailyNotification,30000);
 
+
+
 async function requestNotifications(){
-  if(!('Notification' in window)){alert('Este navegador no admite notificaciones.');return}
-  try{
-    await setupPush();
-    localStorage.setItem('dailyNotifications','1');
-    localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');
-    alert('Notificaciones activadas 🔔');
-    updateMenuStatus();
-    }catch(e){
-    console.error('Error al activar notificaciones:',e);
-    alert('Error al activar las notificaciones:\n\n'+(e?.message||String(e))+'\n\nPermiso: '+Notification.permission);
-  }
+ try{await setupPush();localStorage.setItem('dailyNotifications','1');localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');if(window.NativeNotifications&&isNativeNotifications()){await scheduleAllNativeReminders();await window.NativeNotifications.scheduleDaily(localStorage.getItem('dailyTime'));}alert('Notificaciones activadas 🔔');updateMenuStatus();}
+ catch(e){console.error('Error al activar notificaciones:',e);alert('No se han podido activar las notificaciones:\n\n'+(e?.message||String(e)));}
 }
-function notificationsAreOn(){
-  return ('Notification' in window && Notification.permission==='granted' && localStorage.getItem('dailyNotifications')==='1');
-}
+function notificationsAreOn(){if(isNativeNotifications())return localStorage.getItem('dailyNotifications')==='1';return ('Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('dailyNotifications')==='1');}
+
 function updateMenuStatus(){
+  const dailyInput=$('dailyDigestTime');if(dailyInput)dailyInput.value=localStorage.getItem('dailyTime')||'08:00';
   const on=notificationsAreOn();
   const icon=$('menuNotificationIcon');
   const text=$('menuNotificationText');
@@ -608,6 +587,7 @@ async function toggleNotificationsFromMenu(){
   if(notificationsAreOn()){
     if(!confirm('Las notificaciones están activadas. ¿Quieres desactivarlas?')) return;
     localStorage.setItem('dailyNotifications','0');
+    if(window.NativeNotifications&&isNativeNotifications())await window.NativeNotifications.cancelDaily();
     alert('Notificaciones desactivadas 🔕');
     updateMenuStatus();
     menuDialog.close();
@@ -623,6 +603,11 @@ async function checkForUpdates(){
   const button=document.querySelector('#menuDialog .menu-option:last-child');
   if(button) button.disabled=true;
   try{
+    if(isNativeNotifications()){
+      alert('Las actualizaciones normales se descargan automáticamente desde internet. Se va a recargar Mi Agenda.');
+      location.reload();
+      return;
+    }
     if(!('serviceWorker' in navigator)){
       alert('Este navegador no admite actualizaciones automáticas.');
       return;
@@ -651,8 +636,7 @@ $('addBtn').onclick=()=>addDialog.showModal();
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=5');
 installReminderControls();
-updateMenuStatus();
-render();
+updateMenuStatus(); // render único al final, después de registrar las vistas
 
 /* ==========================================================
    Mi Agenda 1.0.14 — pulido y funciones de uso diario
@@ -763,3 +747,198 @@ calendarDay=function(ds){const found=items.filter(x=>getAgendaDate(x)===ds).sort
 
 // Copia automática al cerrar/ocultar la app.
 window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeunload',autoBackup);
+
+
+/* Mi Agenda 0.2 — diseño, tareas sin fecha y confirmación al completar */
+(function agenda02(){
+  // Añade el modo de tarea sin fecha: pendientes que no pertenecen a un día.
+  function installUnscheduledOption(){
+    const form=$('itemForm'), two=form?.querySelector('.two');
+    if(!form||!two||$('noDateWrap')) return;
+    const wrap=document.createElement('label');
+    wrap.id='noDateWrap'; wrap.className='check no-date-option';
+    wrap.innerHTML='<input id="noDate" type="checkbox"> Guardar en Tareas (sin fecha)';
+    two.insertAdjacentElement('beforebegin',wrap);
+    $('noDate').addEventListener('change',()=>{
+      const active=$('noDate').checked;
+      two.style.display=active?'none':'grid';
+      $('allDayWrap').style.display=active?'none':'flex';
+      $('timeWrap').style.display=active?'none':($('allDay').checked?'none':'block');
+      $('repeatWrap').style.display=active?'none':'block';
+      $('reminder').closest('label').style.display=active?'none':'flex';
+      $('reminderTimeWrap').style.display='none';
+      $('date').required=!active;
+    });
+  }
+  const oldOpenForm=openForm;
+  openForm=function(){oldOpenForm();installUnscheduledOption();$('noDate').checked=false;$('date').required=true;$('noDate').dispatchEvent(new Event('change'));};
+
+  // Intercepta el guardado para admitir tareas sin fecha sin alterar el resto del formulario.
+  $('itemForm').addEventListener('submit',e=>{
+    if(!$('noDate')?.checked) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const x={
+      id:crypto.randomUUID(),type:'task',title:$('title').value.trim(),date:'',time:'',
+      endTime:'',allDay:false,notes:$('notes').value.trim(),reminder:false,
+      reminderMinutes:0,priority:$('priority').value||'normal',done:false,unscheduled:true
+    };
+    if(!x.title) return;
+    items.push(x);saveWithAutoBackup();formDialog.close();
+  },true);
+
+  // Las tareas sin fecha se muestran arriba de la vista Tareas, separadas del calendario semanal.
+  renderTasks=function(app){
+    const unplanned=items.filter(x=>x.unscheduled&&!x.done).sort(sortAgenda);
+    const completed=items.filter(x=>x.unscheduled&&x.done).sort(sortAgenda);
+    const offset=window.agendaWeekOffset||0, base=new Date();base.setDate(base.getDate()+offset*7);
+    const ws=startOfWeek(base),we=endOfWeek(base),start=dateKey(ws),end=dateKey(we);
+    const week=items.filter(x=>!x.unscheduled&&x.date&&getAgendaDate(x)>=start&&getAgendaDate(x)<=end)
+      .sort((a,b)=>getAgendaDate(a).localeCompare(getAgendaDate(b))||sortAgenda(a,b));
+    const groups={};week.forEach(x=>(groups[getAgendaDate(x)] ||= []).push(x));
+    const sections=Object.keys(groups).sort().map(d=>'<section class="task-day"><div class="task-day-title"><div>'+labelForAgendaDay(d)+'</div><span>'+groups[d].length+' elementos</span></div>'+groups[d].map(itemHtml13).join('')+'</section>').join('');
+    const monthLabel=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'}).format(ws)+' – '+new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',year:'numeric'}).format(we);
+    app.innerHTML='<div class="tasks-intro"><span>🌿</span><div><h2>Tus tareas</h2><p>Apunta aquí lo que tienes pendiente, aunque todavía no tenga fecha.</p></div></div>'+
+      '<div class="section-title"><h2>Sin fecha</h2><span class="muted">'+unplanned.length+' pendientes</span></div>'+
+      (unplanned.length?unplanned.map(itemHtml13).join(''):'<div class="card empty">✨ No tienes tareas guardadas aquí.</div>')+
+      (completed.length?'<details class="completed-tasks"><summary>Completadas ('+completed.length+')</summary>'+completed.map(itemHtml13).join('')+'</details>':'')+
+      '<div class="section-title"><h2>Esta semana</h2></div>'+
+      '<div class="week-switch"><button class="small-btn" onclick="changeAgendaWeek(-1)">‹</button><div><b>'+ (offset===0?'Esta semana':monthLabel)+'</b><div class="muted">'+monthLabel+'</div></div><button class="small-btn" onclick="changeAgendaWeek(1)">›</button></div>'+
+      (offset!==0?'<button class="secondary-btn week-today-btn" onclick="agendaWeekOffset=0;render()">↩ Volver a esta semana</button>':'')+
+      (week.length?sections:'<div class="card empty">No tienes tareas con fecha esta semana.</div>');
+  };
+
+  const oldItemHtml02=itemHtml13;
+  itemHtml13=function(x,compact=false){
+    if(x.unscheduled){const copy={...x,date:today};return oldItemHtml02(copy,compact).replace(fmtDate(today),'Sin fecha');}
+    return oldItemHtml02(x,compact);
+  };
+  // La animación de completar es breve y táctil visualmente; borrar conserva la katana.
+  toggleItem=function(id){
+    const x=items.find(i=>i.id===id);if(!x)return;
+    x.done=!x.done;saveWithAutoBackup();
+    if(x.done)deleteRemoteReminder(id);else scheduleRemoteReminder(x);
+    scheduleDailyAgendaDigest();
+    const card=[...document.querySelectorAll('.card')].find(el=>el.querySelector('[onclick*="toggleItem(\''+id+'\')"]'));
+    render();
+    if(x.done){
+      const button=[...document.querySelectorAll('.check-btn.done')].find(el=>el.getAttribute('onclick')?.includes(id));
+      const target=button||document.querySelector('.card.done .check-btn');
+      if(target){target.classList.remove('pokeball-confirm');void target.offsetWidth;target.classList.add('pokeball-confirm');}
+    }
+  };
+
+  // No mezclar tareas sin fecha con los contadores ni el calendario.
+  const oldRenderToday=renderToday;
+  renderToday=function(app){
+    const dated=items.filter(x=>!x.unscheduled);
+    const original=items;items=dated;oldRenderToday(app);items=original;
+  };
+  const oldCalendarDay02=calendarDay;
+  calendarDay=function(ds){
+    const original=items;items=items.filter(x=>!x.unscheduled);oldCalendarDay02(ds);items=original;
+  };
+  const oldSearch=renderSearchResults;
+  renderSearchResults=function(q){
+    const term=q.trim().toLocaleLowerCase('es');
+    const found=items.filter(x=>!term||[x.title,x.notes||'',x.date||'Sin fecha',x.time||''].join(' ').toLocaleLowerCase('es').includes(term)).sort(sortAgenda);
+    $('searchResults').innerHTML=found.length?found.slice(0,80).map(x=>'<div class="search-result" onclick="goToSearchItem(\''+x.id+'\')"><b>'+(x.pinned?'📌 ':'')+esc(x.title)+'</b><small>'+(x.unscheduled?'Sin fecha':fmtDate(x.date)+(x.time?' · '+x.time:''))+(x.done?' · ✓ Hecha':'')+'</small></div>').join(''):'<div class="search-empty">No he encontrado tareas.</div>';
+  };
+  const oldGo=goToSearchItem;
+  goToSearchItem=function(id){const x=items.find(i=>i.id===id);if(x?.unscheduled){searchDialog.close();currentView='tasks';document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view==='tasks'));render();return;}oldGo(id);};
+  // Evita que el formulario restaure fecha obligatoria al abrir una tarea nueva.
+  installUnscheduledOption();
+})();
+
+
+/* Mi Agenda 0.2 — estructura final de pestañas y listado de próximas tareas */
+(function agendaTasksView(){
+  // El orden visual de las pestañas es Calendario | Hoy | Tareas.
+  document.querySelectorAll('.bottom-nav button').forEach(b=>{
+    b.onclick=()=>{
+      currentView=b.dataset.view;
+      document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===currentView));
+      render();
+    };
+  });
+
+  // Hoy contiene solo lo que corresponde al día actual.
+  renderToday=function(app){
+    const todays=items.filter(x=>!x.unscheduled&&getAgendaDate(x)===today).sort(sortAgenda);
+    const pending=todays.filter(x=>!x.done).length,done=todays.filter(x=>x.done).length;
+    const overdue=todays.filter(isOverdue).length;
+    const dateLabel=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+    app.innerHTML=
+      '<div class="today-hero"><div class="muted">'+dateLabel+'</div><h2>'+
+      (todays.length?'Tienes '+todays.length+' '+(todays.length===1?'cosa':'cosas')+' para hoy':'No tienes nada para hoy 🎉')+
+      '</h2><p>'+(todays.length?'Aquí tienes lo que toca hacer hoy.':'Disfruta del día o añade algo con el botón +.')+'</p></div>'+
+      '<div class="today-summary"><div class="today-stat"><b>'+todays.length+'</b><span>TOTAL</span></div><div class="today-stat"><b>'+pending+'</b><span>PENDIENTES</span></div><div class="today-stat"><b>'+done+'</b><span>HECHAS</span></div></div>'+
+      (overdue?'<div class="muted" style="margin:0 4px 8px">⚠️ '+overdue+' '+(overdue===1?'tarea atrasada':'tareas atrasadas')+'</div>':'')+
+      '<div class="section-title"><h2>Tu día</h2></div>'+
+      (todays.length?todays.map(itemHtml13).join(''):'<div class="card empty">✨ Día libre. No tienes tareas para hoy.</div>');
+  };
+
+  // Tareas incluye todo lo futuro y lo que aún no tiene fecha.
+  window.tasksSortMode=window.tasksSortMode||'date';
+  renderTasks=function(app){
+    const undated=items.filter(x=>x.unscheduled&&!x.done);
+    const future=items.filter(x=>!x.unscheduled&&x.date&&getAgendaDate(x)>today);
+    const completed=items.filter(x=>(x.unscheduled||x.date>today)&&x.done);
+    const mode=window.tasksSortMode;
+    const rank={urgent:0,priority:1,normal:2,flexible:3};
+    const sortList=(arr)=>arr.sort((a,b)=>{
+      if(mode==='priority') return (rank[a.priority||'normal']-rank[b.priority||'normal'])||((a.date||'9999').localeCompare(b.date||'9999'))||sortAgenda(a,b);
+      if(mode==='title') return a.title.localeCompare(b.title,'es');
+      return (a.date||'9999').localeCompare(b.date||'9999')||(a.time||'99:99').localeCompare(b.time||'99:99')||sortAgenda(a,b);
+    });
+    const planned=sortList([...future]);
+    const noDate=sortList([...undated]);
+    const grouped={};
+    planned.forEach(x=>(grouped[getAgendaDate(x)] ||= []).push(x));
+    const sections=Object.keys(grouped).sort((a,b)=>mode==='date'?a.localeCompare(b):'').map(d=>
+      '<section class="task-day"><div class="task-day-title"><div>'+labelForAgendaDay(d)+'</div><span>'+grouped[d].length+' '+(grouped[d].length===1?'tarea':'tareas')+'</span></div>'+
+      grouped[d].map(itemHtml13).join('')+'</section>'
+    ).join('');
+    const completedHtml=completed.length?
+      '<details class="completed-tasks"><summary>Completadas ('+completed.length+')</summary>'+completed.map(itemHtml13).join('')+'</details>':'';
+    app.innerHTML=
+      '<div class="tasks-intro"><span>🌿</span><div><h2>Próximas tareas</h2><p>Todo lo que tienes pendiente para los próximos días, organizado para que no se te escape nada.</p></div></div>'+
+      '<div class="tasks-toolbar"><div><b>'+future.length+' '+(future.length===1?'programada':'programadas')+'</b><small>'+(undated.length?undated.length+' sin fecha':'')+'</small></div>'+
+      '<label class="sort-control">Ordenar por<select aria-label="Ordenar tareas" onchange="window.tasksSortMode=this.value;render()">'+
+      '<option value="date" '+(mode==='date'?'selected':'')+'>Fecha (próxima primero)</option>'+
+      '<option value="priority" '+(mode==='priority'?'selected':'')+'>Importancia</option>'+
+      '<option value="title" '+(mode==='title'?'selected':'')+'>Nombre A–Z</option></select></label></div>'+
+      (noDate.length?'<div class="section-title"><h2>Sin fecha</h2><span class="muted">'+noDate.length+' pendientes</span></div>'+noDate.map(itemHtml13).join(''):'')+
+      (planned.length?'<div class="section-title"><h2>Próximamente</h2></div>'+sections:'<div class="card empty">No tienes tareas programadas para otros días.</div>')+
+      completedHtml;
+  };
+
+  // Mantiene el título y el estado de selección coherentes al renderizar o abrir una vista.
+  const oldRender02=render;
+  render=function(){
+    oldRender02();
+    document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
+  };
+  const renderInitialHome=()=>{
+    try{
+      if(!currentView)currentView='today';
+      render();
+      const app=document.getElementById('app');
+      if(app&&!app.children.length)throw new Error('La pantalla principal no se ha dibujado.');
+    }catch(error){
+      console.error('Error al iniciar Mi Agenda:',error);
+      const app=document.getElementById('app');
+      if(app)app.innerHTML='<div class="card empty">No se ha podido cargar la pantalla. Vuelve a abrir Mi Agenda.</div>';
+    }
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',renderInitialHome,{once:true});
+  else renderInitialHome();
+  window.addEventListener('load',()=>setTimeout(renderInitialHome,180));
+  window.addEventListener('pageshow',()=>setTimeout(renderInitialHome,80));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderInitialHome();scheduleAllNativeReminders();scheduleDailyAgendaDigest();}});
+  const previousSave02=save;
+  save=function(){previousSave02();if(notificationsAreOn()){scheduleAllNativeReminders();scheduleDailyAgendaDigest();}};
+  const previousSaveBackup02=saveWithAutoBackup;
+  saveWithAutoBackup=function(){previousSaveBackup02();if(notificationsAreOn()){scheduleAllNativeReminders();scheduleDailyAgendaDigest();}};
+  scheduleAllNativeReminders();
+  scheduleDailyAgendaDigest();
+})();

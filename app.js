@@ -19,8 +19,9 @@ function base64urlToUint8Array(base64url){
   return bytes;
 }
 
+function isNativeNotifications(){return !!(window.NativeNotifications?.isNative?.()||window.Capacitor?.isNativePlatform?.());}
 async function setupPush(){
-  if(window.NativeNotifications && window.Capacitor?.isNativePlatform?.()){
+  if(window.NativeNotifications && isNativeNotifications()){
     const result=await window.NativeNotifications.requestPermissions();
     if(result?.display!=='granted') throw new Error('Permiso de notificaciones no concedido.');
     return 'native';
@@ -36,7 +37,7 @@ function nativeNotificationId(taskId,suffix){let h=2166136261;const str=String(t
 async function scheduleRemoteReminder(x){
   if(!x.reminder||!x.time||!x.date||x.unscheduled||x.done)return;
   const due=new Date(x.date+'T'+x.time+':00');if(!Number.isFinite(due.getTime())||due.getTime()<=Date.now()+5000)return;
-  if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){
+  if(window.NativeNotifications&&isNativeNotifications()){
     try{
       await setupPush();
       const earlyMinutes=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES);
@@ -49,10 +50,10 @@ async function scheduleRemoteReminder(x){
   try{const subscriptionId=await setupPush();const mins=Number(x.reminderMinutes??DEFAULT_REMINDER_MINUTES),dueAt=due.getTime()-mins*60000;if(dueAt<=Date.now()+5000)return;await fetch(PUSH_URL+'/reminder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,subscriptionId,dueAt,title:x.title,itemTime:x.time})});}catch(e){console.warn('No se pudo programar el aviso push:',e);}
 }
 async function deleteRemoteReminder(id){
-  if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){try{await window.NativeNotifications.cancel([nativeNotificationId(id,'exact'),nativeNotificationId(id,'early')]);}catch(e){console.warn(e);}return;}
+  if(window.NativeNotifications&&isNativeNotifications()){try{await window.NativeNotifications.cancel([nativeNotificationId(id,'exact'),nativeNotificationId(id,'early')]);}catch(e){console.warn(e);}return;}
   try{await fetch(PUSH_URL+'/reminder?id='+encodeURIComponent(id),{method:'DELETE'});}catch(e){}
 }
-async function scheduleAllNativeReminders(){if(!window.NativeNotifications||!window.Capacitor?.isNativePlatform?.())return;for(const x of items){if(x.reminder&&!x.done)await scheduleRemoteReminder(x);}}
+async function scheduleAllNativeReminders(){if(!window.NativeNotifications||!isNativeNotifications())return;for(const x of items){if(x.reminder&&!x.done)await scheduleRemoteReminder(x);}}
 
 function fmtDate(s){return new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'}).format(new Date(s+'T12:00:00'))}
 function esc(s){return String(s||'').replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#039;'}[m]))}
@@ -537,7 +538,7 @@ function deleteItem(id){
   showUndoDelete(snapshot);
 }
 
-function saveDailyTime(value){localStorage.setItem('dailyTime',value);if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()&&notificationsAreOn())scheduleDailyAgendaDigest().catch(console.warn)}
+function saveDailyTime(value){localStorage.setItem('dailyTime',value);if(window.NativeNotifications&&isNativeNotifications()&&notificationsAreOn())scheduleDailyAgendaDigest().catch(console.warn)}
 function agendaDigestForDate(dateKeyValue){
  const dayItems=items.filter(x=>!x.done&&!x.unscheduled&&getAgendaDate(x)===dateKeyValue).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
  if(!dayItems.length)return 'No tienes tareas programadas para hoy. ☀️';
@@ -545,7 +546,7 @@ function agendaDigestForDate(dateKeyValue){
  return 'Tienes '+dayItems.length+' '+(dayItems.length===1?'tarea':'tareas')+': '+names+(dayItems.length>5?' y '+(dayItems.length-5)+' más.':'');
 }
 async function scheduleDailyAgendaDigest(){
- if(!window.NativeNotifications||!window.Capacitor?.isNativePlatform?.()||!notificationsAreOn())return;
+ if(!window.NativeNotifications||!isNativeNotifications()||!notificationsAreOn())return;
  const [hour,minute]=String(localStorage.getItem('dailyTime')||'08:00').split(':').map(Number);
  const days=[];
  for(let offset=0;offset<21;offset++){
@@ -563,18 +564,19 @@ function dailyNotificationText(){
   return `Hoy tienes ${todayItems.length} ${todayItems.length===1?'cosa':'cosas'}: ${names}`;
 }
 
-async function checkDailyNotification(){if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.())return;if(localStorage.getItem('dailyNotifications')!=='1'||!('Notification' in window)||Notification.permission!=='granted')return;const t=localStorage.getItem('dailyTime')||'08:00',now=new Date(),key=now.toISOString().slice(0,10);if(now.getHours()===Number(t.split(':')[0])&&now.getMinutes()===Number(t.split(':')[1])&&localStorage.getItem('dailySent')!==key){new Notification('Mi Agenda',{body:dailyNotificationText()});localStorage.setItem('dailySent',key);}}
+async function checkDailyNotification(){if(window.NativeNotifications&&isNativeNotifications())return;if(localStorage.getItem('dailyNotifications')!=='1'||!('Notification' in window)||Notification.permission!=='granted')return;const t=localStorage.getItem('dailyTime')||'08:00',now=new Date(),key=now.toISOString().slice(0,10);if(now.getHours()===Number(t.split(':')[0])&&now.getMinutes()===Number(t.split(':')[1])&&localStorage.getItem('dailySent')!==key){new Notification('Mi Agenda',{body:dailyNotificationText()});localStorage.setItem('dailySent',key);}}
 setInterval(checkDailyNotification,30000);
 
 
 
 async function requestNotifications(){
- try{await setupPush();localStorage.setItem('dailyNotifications','1');localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.()){await scheduleAllNativeReminders();await window.NativeNotifications.scheduleDaily(localStorage.getItem('dailyTime'));}alert('Notificaciones activadas 🔔');updateMenuStatus();}
+ try{await setupPush();localStorage.setItem('dailyNotifications','1');localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');if(window.NativeNotifications&&isNativeNotifications()){await scheduleAllNativeReminders();await window.NativeNotifications.scheduleDaily(localStorage.getItem('dailyTime'));}alert('Notificaciones activadas 🔔');updateMenuStatus();}
  catch(e){console.error('Error al activar notificaciones:',e);alert('No se han podido activar las notificaciones:\n\n'+(e?.message||String(e)));}
 }
-function notificationsAreOn(){if(window.Capacitor?.isNativePlatform?.())return localStorage.getItem('dailyNotifications')==='1';return ('Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('dailyNotifications')==='1');}
+function notificationsAreOn(){if(isNativeNotifications())return localStorage.getItem('dailyNotifications')==='1';return ('Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('dailyNotifications')==='1');}
 
 function updateMenuStatus(){
+  const dailyInput=$('dailyDigestTime');if(dailyInput)dailyInput.value=localStorage.getItem('dailyTime')||'08:00';
   const on=notificationsAreOn();
   const icon=$('menuNotificationIcon');
   const text=$('menuNotificationText');
@@ -585,7 +587,7 @@ async function toggleNotificationsFromMenu(){
   if(notificationsAreOn()){
     if(!confirm('Las notificaciones están activadas. ¿Quieres desactivarlas?')) return;
     localStorage.setItem('dailyNotifications','0');
-    if(window.NativeNotifications&&window.Capacitor?.isNativePlatform?.())await window.NativeNotifications.cancelDaily();
+    if(window.NativeNotifications&&isNativeNotifications())await window.NativeNotifications.cancelDaily();
     alert('Notificaciones desactivadas 🔕');
     updateMenuStatus();
     menuDialog.close();
@@ -925,7 +927,8 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',renderInitialHome,{once:true});
   else renderInitialHome();
-  window.addEventListener('pageshow',renderInitialHome);
+  window.addEventListener('load',()=>setTimeout(renderInitialHome,180));
+  window.addEventListener('pageshow',()=>setTimeout(renderInitialHome,80));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderInitialHome();scheduleAllNativeReminders();scheduleDailyAgendaDigest();}});
   const previousSave02=save;
   save=function(){previousSave02();if(notificationsAreOn()){scheduleAllNativeReminders();scheduleDailyAgendaDigest();}};

@@ -603,6 +603,11 @@ async function checkForUpdates(){
   const button=document.querySelector('#menuDialog .menu-option:last-child');
   if(button) button.disabled=true;
   try{
+    if(isNativeNotifications()){
+      alert('Las actualizaciones normales se descargan automáticamente desde internet. Se va a recargar Mi Agenda.');
+      location.reload();
+      return;
+    }
     if(!('serviceWorker' in navigator)){
       alert('Este navegador no admite actualizaciones automáticas.');
       return;

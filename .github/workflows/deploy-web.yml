@@ -1,0 +1,58 @@
+name: Publicar actualizaciones web de Mi Agenda
+
+on:
+  push:
+    branches: [version/0.2]
+    paths:
+      - 'index.html'
+      - 'app.js'
+      - 'styles.css'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'icons/**'
+      - 'native-notifications.js'
+      - 'katana.mp3'
+      - 'package.json'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: mi-agenda-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Preparar archivos web
+        run: |
+          npm install
+          mkdir -p site
+          cp index.html app.js styles.css manifest.json sw.js katana.mp3 site/
+          cp -R icons site/icons
+          npx esbuild native-notifications.js --bundle --platform=browser --format=iife --outfile=site/native-notifications.bundle.js
+
+      - name: Subir sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

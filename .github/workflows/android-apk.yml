@@ -97,7 +97,8 @@ jobs:
           cat > "$RES/values/launcher_colors.xml" <<'EOF'
           <resources><color name="launcher_background">#0B160F</color></resources>
           EOF
-          # Mantener el arranque limpio: sustituir el splash ilustrado por un fondo oscuro liso.
+          # Eliminar el icono adaptativo defectuoso y dejar un splash liso sin logo.
+          rm -f "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
           for splash in "$RES"/drawable*/splash.png; do
             [ -f "$splash" ] && printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=' | base64 -d > "$splash"
           done

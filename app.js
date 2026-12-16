@@ -1134,7 +1134,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   };
   renderToday=function(app){
     const todays=items.filter(x=>getAgendaDate(x)===today).sort(sortAgenda);
-    const removedToday=deletedItems.filter(x=>!x.unscheduled && ((x.deletedAt||'').slice(0,10)===today || (!x.deletedAt&&x.date===today)));
+    const removedToday=deletedItems.filter(x=>!x.unscheduled && x.date===today);
     const pending=todays.filter(x=>!x.done).length;
     const done=todays.filter(x=>x.done).length;
     const dateLabel=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'}).format(new Date());

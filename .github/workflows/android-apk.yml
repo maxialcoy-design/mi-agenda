@@ -3,19 +3,6 @@ name: Build Mi Agenda 0.2.8 APK - sin logo al abrir
 
 on:
   workflow_dispatch:
-  push:
-    branches: [version/0.2]
-    paths:
-      - 'index.html'
-      - 'app.js'
-      - 'styles.css'
-      - 'manifest.json'
-      - 'icons/**'
-      - 'native-notifications.js'
-      - 'katana.mp3'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read

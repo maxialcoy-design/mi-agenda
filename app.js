@@ -602,7 +602,7 @@ async function toggleNotificationsFromMenu(){
   updateMenuStatus();
 }
 function enableDailyNotifications(){addDialog.close();requestNotifications()}
-const AGENDA_VERSION='0.2.15';
+const AGENDA_VERSION='0.2.16';
   const versionNode=document.getElementById('appVersion');
   if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
   window.checkForUpdates=async function(){
@@ -1109,6 +1109,46 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     if(actions)actions.remove();
     const heading=d?.querySelector('.task-detail-head h2');
     if(heading)heading.textContent='Vista previa';
+  };
+  
+
+  window.restoreDeletedTask=function(id){
+    const index=deletedItems.findIndex(item=>String(item.id)===String(id));
+    if(index<0)return;
+    const archived=deletedItems[index];
+    const originalDate=archived.unscheduled?'':(archived.date||today);
+    const choice=prompt('¿Qué fecha quieres para recuperar "'+archived.title+'"?\nEscribe AAAA-MM-DD. Fecha original: '+originalDate,originalDate||today);
+    if(choice===null)return;
+    const chosen=choice.trim()||originalDate||today;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(chosen)){alert('La fecha debe tener el formato AAAA-MM-DD.');return;}
+    const [yy,mm,dd]=chosen.split('-').map(Number);
+    const valid=new Date(yy,mm-1,dd);
+    if(valid.getFullYear()!==yy||valid.getMonth()!==mm-1||valid.getDate()!==dd){alert('Esa fecha no es válida.');return;}
+    const [restored]=deletedItems.splice(index,1);
+    delete restored.deletedAt;
+    restored.date=chosen;restored.unscheduled=false;
+    if(!items.some(item=>String(item.id)===String(restored.id)))items.push(restored);
+    saveDeletedItems();
+    if(restored.reminder&&!restored.done)scheduleRemoteReminder(restored);
+    render();
+  };
+  renderToday=function(app){
+    const todays=items.filter(x=>getAgendaDate(x)===today).sort(sortAgenda);
+    const removedToday=deletedItems.filter(x=>!x.unscheduled && ((x.deletedAt||'').slice(0,10)===today || (!x.deletedAt&&x.date===today)));
+    const pending=todays.filter(x=>!x.done).length;
+    const done=todays.filter(x=>x.done).length;
+    const dateLabel=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+    const deletedSection=removedToday.length ?
+      '<section class="today-deleted"><div class="today-deleted-head"><span>🗑️ Tareas eliminadas de hoy</span><small>'+removedToday.length+'</small></div>'+
+      removedToday.map(x=>'<div class="today-deleted-row"><div><b>'+esc(x.title)+'</b><small>'+(x.time?esc(x.time)+' · ':'')+priorityLabel(x.priority||'normal')+'</small></div><button type="button" class="secondary-btn" onclick="restoreDeletedTask(\''+String(x.id).replace(/'/g,'&#39;')+'\')">↩ Recuperar</button></div>').join('')+
+      '</section>' : '';
+    app.innerHTML =
+      '<div class="today-hero today-hero-compact"><div class="muted">'+dateLabel+'</div><h2>'+(todays.length?'Tienes '+todays.length+' '+(todays.length===1?'cosa':'cosas')+' para hoy':'No tienes nada para hoy 🎉')+'</h2></div>'+
+      '<div class="today-summary today-summary-compact"><div class="today-stat"><b>'+todays.length+'</b><span>TOTAL</span></div><div class="today-stat"><b>'+pending+'</b><span>PENDIENTES</span></div><div class="today-stat"><b>'+done+'</b><span>HECHAS</span></div></div>'+
+      (todays.some(isOverdue)?'<div class="muted today-overdue">⚠️ '+todays.filter(isOverdue).length+' tarea(s) atrasada(s)</div>':'')+
+      '<div class="section-title"><h2>'+(todays.length?'Lo de hoy':'Tu día')+'</h2></div>'+
+      (todays.length?todays.map(itemHtml13).join(''):'<div class="card empty">✨ Día libre. No tienes tareas.</div>')+
+      deletedSection;
   };
   
 })();

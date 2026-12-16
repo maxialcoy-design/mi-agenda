@@ -458,3 +458,7 @@ body{position:relative!important;padding-bottom:calc(76px + env(safe-area-inset-
 .update-notice[hidden]{display:none}.update-notice span{font-size:13px;font-weight:650}
 .update-notice button{border:0;border-radius:10px;background:#83d45d;color:#10200f;font-weight:800;padding:9px 13px;white-space:nowrap}
 .update-notice button:disabled{opacity:.65}
+
+
+/* 0.2.13 — tarjetas de tareas un poco menos altas, sin tocar tipografía ni controles */
+.agenda-task-card{padding:12px!important}

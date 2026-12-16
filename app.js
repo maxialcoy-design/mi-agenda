@@ -100,8 +100,8 @@ function itemHtml(x, compact=false){
   </div>`;
 }
 function renderToday(app){
-  const todays=items.filter(x=>getAgendaDate(x)===today).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
-  const upcoming=items.filter(x=>getAgendaDate(x)>today).sort((a,b)=>(a.date+b.time).localeCompare(b.date+a.time)).slice(0,5);
+  const todays=items.filter(x=>getAgendaDate(x)===today).sort(sortAgenda);
+  const upcoming=items.filter(x=>getAgendaDate(x)>today).sort(sortAgenda).slice(0,5);
   const dateLabel=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
   app.innerHTML=`<div class="today-hero">
     <div class="muted">${dateLabel}</div>
@@ -599,71 +599,36 @@ async function toggleNotificationsFromMenu(){
   updateMenuStatus();
 }
 function enableDailyNotifications(){addDialog.close();requestNotifications()}
-async function checkForUpdates(){
-  const button=document.querySelector('#menuDialog .menu-option:last-child');
-  if(button) button.disabled=true;
-  try{
-    if(isNativeNotifications()){
-      alert('Las actualizaciones normales se descargan automáticamente desde internet. Se va a recargar Mi Agenda.');
-      location.reload();
-      return;
-    }
-    if(!('serviceWorker' in navigator)){
-      alert('Este navegador no admite actualizaciones automáticas.');
-      return;
-    }
-    const registration=await navigator.serviceWorker.getRegistration();
-    if(registration){
-      await registration.update();
-      if(registration.waiting){
-        registration.waiting.postMessage({type:'SKIP_WAITING'});
-      }
-    }else{
-      await navigator.serviceWorker.register('sw.js?update='+Date.now());
-    }
-    alert('Actualización comprobada. La agenda se recargará ahora.');
-    setTimeout(()=>location.reload(),300);
-  }catch(e){
-    console.error('Error buscando actualizaciones:',e);
-    alert('No se ha podido comprobar la actualización. Comprueba tu conexión e inténtalo de nuevo.');
-  }finally{
-    if(button) button.disabled=false;
-  }
-}
-
-
-  const AGENDA_VERSION='0.2.12';
+const AGENDA_VERSION='0.2.13';
   const versionNode=document.getElementById('appVersion');
-  const updateNotice=document.getElementById('updateNotice');
-  const updateNoticeText=document.getElementById('updateNoticeText');
-  const applyUpdateBtn=document.getElementById('applyUpdateBtn');
-  let remoteAgendaVersion=null,updateApplying=false;
   if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
-  function showAgendaUpdate(v){remoteAgendaVersion=v;if(updateNotice){updateNotice.hidden=false;updateNoticeText.textContent='Nueva versión '+v+' disponible';}}
-  async function checkAgendaVersion(){
-    try{const r=await fetch('version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();const v=String(d.version||'');if(v&&v!==AGENDA_VERSION)showAgendaUpdate(v);}
-    catch(e){console.debug('Comprobación de versión no disponible',e);}
-  }
-  async function applyAgendaUpdate(){
-    if(updateApplying)return;updateApplying=true;
-    if(applyUpdateBtn){applyUpdateBtn.disabled=true;applyUpdateBtn.textContent='Actualizando…';}
+  window.checkForUpdates=async function(){
+    const button=document.querySelector('#menuDialog .menu-option:last-child');
+    if(button)button.disabled=true;
     try{
+      const response=await fetch('version.json?check='+Date.now(),{cache:'no-store'});
+      if(!response.ok)throw new Error('No se pudo consultar la versión publicada.');
+      const data=await response.json();
+      const latest=String(data.version||'');
+      if(!latest)throw new Error('La versión publicada no es válida.');
+      if(latest===AGENDA_VERSION){
+        alert('Tu Mi Agenda está actualizada. Versión '+AGENDA_VERSION+'.');
+        return;
+      }
+      const accepted=confirm('Hay una actualización disponible (versión '+latest+'). ¿Quieres descargarla e instalarla ahora?');
+      if(!accepted)return;
       if('serviceWorker' in navigator){
-        const reg=await navigator.serviceWorker.getRegistration();
-        if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});}
+        const registration=await navigator.serviceWorker.getRegistration();
+        if(registration)await registration.update();
       }
       location.reload();
-    }catch(e){console.error('No se pudo aplicar la actualización',e);if(applyUpdateBtn){applyUpdateBtn.disabled=false;applyUpdateBtn.textContent='Reintentar';}updateApplying=false;}
-  }
-  if(applyUpdateBtn)applyUpdateBtn.addEventListener('click',applyAgendaUpdate);
-  window.checkForUpdates=async function(){
-    await checkAgendaVersion();
-    if(remoteAgendaVersion){await applyAgendaUpdate();return;}
-    if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.update();}
-    alert('Mi Agenda ya está actualizada. Versión '+AGENDA_VERSION+'.');
+    }catch(error){
+      console.error('Error buscando actualizaciones:',error);
+      alert('No se ha podido comprobar si hay actualizaciones. Comprueba tu conexión e inténtalo de nuevo.');
+    }finally{
+      if(button)button.disabled=false;
+    }
   };
-  checkAgendaVersion();setInterval(checkAgendaVersion,60000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAgendaVersion();});
 
 $('menuBtn').onclick=()=>{updateMenuStatus();menuDialog.showModal()};
 $('addBtn').onclick=()=>addDialog.showModal();
@@ -994,10 +959,12 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
       '<div class="meta">'+(x.unscheduled?'':(x.allDay?'☀️ Todo el día':'🕐 '+(x.time||'Sin hora'))+' · ')+dateText+' · '+priorityLabel(x.priority||'normal')+(x.done?' · ✓ Hecha':'')+(overdue?'<span class="overdue-badge">ATRASADA</span>':'')+'</div>'+
       (x.notes?'<div class="meta agenda-note-preview">'+esc(x.notes)+'</div>':'')+
       '</div><div class="item-actions">'+
+      '<button class="pin-btn '+(x.pinned?'pinned':'')+'" onclick="event.stopPropagation();togglePin(\\''+x.id+'\\')" title="'+(x.pinned?'Desfijar':'Fijar arriba')+'" aria-label="'+(x.pinned?'Desfijar tarea':'Fijar tarea')+'">'+(x.pinned?'📌':'📍')+'</button>'+
       '<button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+x.id+'\')" title="Editar tarea" aria-label="Editar tarea">✏️</button>'+
       '<button class="small-btn delete-task" onclick="event.stopPropagation();deleteItem(\''+x.id+'\')" title="Eliminar">🗑️</button>'+
       '</div></div></div>';
   };
+  itemHtml=itemHtml13;
   const ensureTaskDetailsDialog=()=>{
     let d=document.getElementById('taskDetailsDialog');
     if(d)return d;

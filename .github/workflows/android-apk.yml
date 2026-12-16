@@ -2,12 +2,6 @@ name: Build Mi Agenda 0.2.11 APK - sonido personalizado
 # Build nativo regenerado con los recursos de icono corregidos.
 
 on:
-  push:
-    branches: [version/0.2]
-    paths:
-      - 'package.json'
-      - 'native-notifications.js'
-      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
 permissions:

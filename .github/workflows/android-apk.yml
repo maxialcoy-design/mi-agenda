@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2.6 APK - logo lápiz y Poké Ball
+name: Build Mi Agenda 0.2.7 APK - icono exterior
 # Build nativo regenerado con los recursos de icono corregidos.
 
 on:
@@ -99,7 +99,7 @@ jobs:
           EOF
           # Mantener el arranque limpio: sustituir el splash ilustrado por un fondo oscuro liso.
           for splash in "$RES"/drawable*/splash.png; do
-            [ -f "$splash" ] && convert -size 512x512 xc:'#0B160F' "$splash"
+            [ -f "$splash" ] && printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=' | base64 -d > "$splash"
           done
 
       - name: Compilar APK de prueba
@@ -111,7 +111,7 @@ jobs:
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4
         with:
-          name: Mi-Agenda-0.2.6-APK
+          name: Mi-Agenda-0.2.7-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

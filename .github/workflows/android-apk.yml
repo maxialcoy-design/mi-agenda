@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2.7 APK - icono exterior
+name: Build Mi Agenda 0.2.8 APK - sin logo al abrir
 # Build nativo regenerado con los recursos de icono corregidos.
 
 on:
@@ -97,11 +97,28 @@ jobs:
           cat > "$RES/values/launcher_colors.xml" <<'EOF'
           <resources><color name="launcher_background">#0B160F</color></resources>
           EOF
-          # Eliminar el icono adaptativo defectuoso y dejar un splash liso sin logo.
-          rm -f "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
-          for splash in "$RES"/drawable*/splash.png; do
-            [ -f "$splash" ] && printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=' | base64 -d > "$splash"
-          done
+          # Android 12+ muestra por defecto el icono del launcher en la pantalla del sistema.
+          # Sobrescribir el icono de splash con un drawable transparente; conservar el icono del launcher.
+          mkdir -p "$RES/drawable" "$RES/values-v31"
+          cat > "$RES/drawable/transparent_splash.xml" <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+            <size android:width="1dp" android:height="1dp"/>
+            <solid android:color="#00000000"/>
+          </shape>
+          EOF
+          cat > "$RES/values-v31/styles.xml" <<'EOF'
+          <resources>
+            <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+              <item name="windowSplashScreenBackground">#0B160F</item>
+              <item name="windowSplashScreenAnimatedIcon">@drawable/transparent_splash</item>
+              <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+            </style>
+          </resources>
+          EOF
+          # Quitar también cualquier imagen de splash heredada del generador de recursos.
+          find "$RES" -type f \( -name 'splash.png' -o -name 'splash.xml' \) -delete
+          # Asegurar que el tema de lanzamiento es el que acabamos de personalizar.
+          sed -i 's/@drawable\/splash/@drawable\/transparent_splash/g' "$RES"/values*/styles.xml 2>/dev/null || true
 
       - name: Compilar APK de prueba
         run: |
@@ -112,7 +129,7 @@ jobs:
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4
         with:
-          name: Mi-Agenda-0.2.7-APK
+          name: Mi-Agenda-0.2.8-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

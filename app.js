@@ -631,10 +631,44 @@ async function checkForUpdates(){
   }
 }
 
+
+  const AGENDA_VERSION='0.2.12';
+  const versionNode=document.getElementById('appVersion');
+  const updateNotice=document.getElementById('updateNotice');
+  const updateNoticeText=document.getElementById('updateNoticeText');
+  const applyUpdateBtn=document.getElementById('applyUpdateBtn');
+  let remoteAgendaVersion=null,updateApplying=false;
+  if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
+  function showAgendaUpdate(v){remoteAgendaVersion=v;if(updateNotice){updateNotice.hidden=false;updateNoticeText.textContent='Nueva versión '+v+' disponible';}}
+  async function checkAgendaVersion(){
+    try{const r=await fetch('version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();const v=String(d.version||'');if(v&&v!==AGENDA_VERSION)showAgendaUpdate(v);}
+    catch(e){console.debug('Comprobación de versión no disponible',e);}
+  }
+  async function applyAgendaUpdate(){
+    if(updateApplying)return;updateApplying=true;
+    if(applyUpdateBtn){applyUpdateBtn.disabled=true;applyUpdateBtn.textContent='Actualizando…';}
+    try{
+      if('serviceWorker' in navigator){
+        const reg=await navigator.serviceWorker.getRegistration();
+        if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});}
+      }
+      location.reload();
+    }catch(e){console.error('No se pudo aplicar la actualización',e);if(applyUpdateBtn){applyUpdateBtn.disabled=false;applyUpdateBtn.textContent='Reintentar';}updateApplying=false;}
+  }
+  if(applyUpdateBtn)applyUpdateBtn.addEventListener('click',applyAgendaUpdate);
+  window.checkForUpdates=async function(){
+    await checkAgendaVersion();
+    if(remoteAgendaVersion){await applyAgendaUpdate();return;}
+    if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.update();}
+    alert('Mi Agenda ya está actualizada. Versión '+AGENDA_VERSION+'.');
+  };
+  checkAgendaVersion();setInterval(checkAgendaVersion,60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAgendaVersion();});
+
 $('menuBtn').onclick=()=>{updateMenuStatus();menuDialog.showModal()};
 $('addBtn').onclick=()=>addDialog.showModal();
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()});
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=5');
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=0.2.12').then(r=>r.update()).catch(e=>console.warn('SW update',e));
 installReminderControls();
 updateMenuStatus(); // render único al final, después de registrar las vistas
 

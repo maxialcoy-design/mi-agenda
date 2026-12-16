@@ -1,4 +1,4 @@
-name: Build Mi Agenda 0.2.5 APK - logo lápiz y Poké Ball
+name: Build Mi Agenda 0.2.6 APK - logo lápiz y Poké Ball
 # Build nativo regenerado con los recursos de icono corregidos.
 
 on:
@@ -72,6 +72,36 @@ jobs:
       - name: Sincronizar Android
         run: npx cap sync android
 
+      - name: Aplicar icono del lanzador y quitar logo de pantalla de inicio
+        run: |
+          RES=android/app/src/main/res
+          mkdir -p "$RES/mipmap-nodpi" "$RES/mipmap-anydpi-v26" "$RES/values"
+          cp icons/icon-512.png "$RES/mipmap-nodpi/ic_launcher_foreground.png"
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$RES/mipmap-$density"
+            cp icons/icon-512.png "$RES/mipmap-$density/ic_launcher.png"
+            cp icons/icon-512.png "$RES/mipmap-$density/ic_launcher_round.png"
+          done
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/launcher_background"/>
+            <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher_round.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/launcher_background"/>
+            <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cat > "$RES/values/launcher_colors.xml" <<'EOF'
+          <resources><color name="launcher_background">#0B160F</color></resources>
+          EOF
+          # Mantener el arranque limpio: sustituir el splash ilustrado por un fondo oscuro liso.
+          for splash in "$RES"/drawable*/splash.png; do
+            [ -f "$splash" ] && convert -size 512x512 xc:'#0B160F' "$splash"
+          done
+
       - name: Compilar APK de prueba
         run: |
           cd android
@@ -81,7 +111,7 @@ jobs:
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4
         with:
-          name: Mi-Agenda-0.2.5-APK
+          name: Mi-Agenda-0.2.6-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

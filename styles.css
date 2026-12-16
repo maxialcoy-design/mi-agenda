@@ -462,3 +462,11 @@ body{position:relative!important;padding-bottom:calc(76px + env(safe-area-inset-
 
 /* 0.2.13 — tarjetas de tareas un poco menos altas, sin tocar tipografía ni controles */
 .agenda-task-card{padding:12px!important}
+
+/* 0.2.15: historial de tareas eliminadas */
+.deleted-day-count{display:block;font-size:9px;color:#c7a6a0;margin-top:3px}
+.deleted-calendar-card{opacity:.78;border:1px dashed #9b7770}
+.deleted-label{font-size:11px;color:#d3a29b;margin-top:4px}
+.deleted-task-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #454b42}
+.deleted-task-row small{display:block;color:#aeb4a7;margin-top:4px}
+.deleted-task-row .secondary-btn,.deleted-calendar-card .secondary-btn{width:auto;margin:0;padding:8px 10px;white-space:nowrap}

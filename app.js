@@ -599,7 +599,7 @@ async function toggleNotificationsFromMenu(){
   updateMenuStatus();
 }
 function enableDailyNotifications(){addDialog.close();requestNotifications()}
-const AGENDA_VERSION='0.2.13';
+const AGENDA_VERSION='0.2.14';
   const versionNode=document.getElementById('appVersion');
   if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
   window.checkForUpdates=async function(){
@@ -943,8 +943,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   scheduleDailyAgendaDigest();
 
   sortAgenda=function(a,b){
-    return Number(!!b.pinned)-Number(!!a.pinned) ||
-      (a.time||'99:99').localeCompare(b.time||'99:99') ||
+    return (a.time||'99:99').localeCompare(b.time||'99:99') ||
       String(a.title||'').localeCompare(String(b.title||''),'es');
   };
   itemHtml13=function(x,compact=false){
@@ -959,7 +958,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
       '<div class="meta">'+(x.unscheduled?'':(x.allDay?'☀️ Todo el día':'🕐 '+(x.time||'Sin hora'))+' · ')+dateText+' · '+priorityLabel(x.priority||'normal')+(x.done?' · ✓ Hecha':'')+(overdue?'<span class="overdue-badge">ATRASADA</span>':'')+'</div>'+
       (x.notes?'<div class="meta agenda-note-preview">'+esc(x.notes)+'</div>':'')+
       '</div><div class="item-actions">'+
-      '<button class="pin-btn '+(x.pinned?'pinned':'')+'" onclick="event.stopPropagation();togglePin(\''+x.id+'\')" title="'+(x.pinned?'Desfijar':'Fijar arriba')+'" aria-label="'+(x.pinned?'Desfijar tarea':'Fijar tarea')+'">'+(x.pinned?'📌':'📍')+'</button>'+
+
       '<button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+x.id+'\')" title="Editar tarea" aria-label="Editar tarea">✏️</button>'+
       '<button class="small-btn delete-task" onclick="event.stopPropagation();deleteItem(\''+x.id+'\')" title="Eliminar">🗑️</button>'+
       '</div></div></div>';

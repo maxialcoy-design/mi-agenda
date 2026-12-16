@@ -1,5 +1,8 @@
 const KEY='mi_agenda_items_v1';
 let items=JSON.parse(localStorage.getItem(KEY)||'[]');
+const DELETED_KEY='mi_agenda_deleted_items_v1';
+let deletedItems=JSON.parse(localStorage.getItem(DELETED_KEY)||'[]');
+if(!Array.isArray(deletedItems))deletedItems=[];
 let currentView='today', calendarDate=new Date();
 
 const $=id=>document.getElementById(id);
@@ -214,7 +217,7 @@ function renderShared(app){
 }
 
 function exportBackup(){
-  const backup={app:"Mi Agenda",version:2,exportedAt:new Date().toISOString(),items:items};
+  const backup={app:"Mi Agenda",version:3,exportedAt:new Date().toISOString(),items:items,deletedItems:deletedItems};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
@@ -237,7 +240,7 @@ function importBackup(event){
       const data=JSON.parse(reader.result);
       if(!data || data.app!=="Mi Agenda" || !Array.isArray(data.items)) throw new Error("Archivo no válido");
       if(!confirm("Esto reemplazará las tareas y citas actuales por las de la copia. ¿Quieres continuar?")) return;
-      items=data.items; save(); alert("✅ Copia restaurada correctamente.");
+      items=data.items; deletedItems=Array.isArray(data.deletedItems)?data.deletedItems:[]; localStorage.setItem(DELETED_KEY,JSON.stringify(deletedItems)); save(); alert("✅ Copia restaurada correctamente.");
     }catch(e){alert("No se ha podido restaurar la copia. Comprueba que sea un archivo de Mi Agenda.");}
     finally{event.target.value="";}
   };
@@ -599,7 +602,7 @@ async function toggleNotificationsFromMenu(){
   updateMenuStatus();
 }
 function enableDailyNotifications(){addDialog.close();requestNotifications()}
-const AGENDA_VERSION='0.2.14';
+const AGENDA_VERSION='0.2.15';
   const versionNode=document.getElementById('appVersion');
   if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
   window.checkForUpdates=async function(){
@@ -643,7 +646,7 @@ updateMenuStatus(); // render único al final, después de registrar las vistas
 const AUTO_BACKUP_KEY='mi_agenda_auto_backup_v1';
 function autoBackup(){
   try{
-    const backup={app:'Mi Agenda',version:'1.0.14',savedAt:new Date().toISOString(),items:items};
+    const backup={app:'Mi Agenda',version:'1.0.15',savedAt:new Date().toISOString(),items:items,deletedItems:deletedItems};
     localStorage.setItem(AUTO_BACKUP_KEY,JSON.stringify(backup));
   }catch(e){}
 }
@@ -1010,4 +1013,102 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);
   },true);
 
+
+  // 0.2.15: mantener el orden de las tarjetas al completar.
+  sortAgenda=function(a,b){
+    return (a.time||'99:99').localeCompare(b.time||'99:99') ||
+      String(a.title||'').localeCompare(String(b.title||''),'es');
+  };
+
+  function saveDeletedItems(){
+    localStorage.setItem(DELETED_KEY,JSON.stringify(deletedItems));
+    localStorage.setItem(KEY,JSON.stringify(items));
+    autoBackup();
+  }
+
+  // Borrado lógico: conserva la ficha original para el calendario y la papelera.
+  deleteItem=function(id){
+    const index=items.findIndex(item=>String(item.id)===String(id));
+    if(index<0)return;
+    const [removed]=items.splice(index,1);
+    deletedItems.unshift({...removed,deletedAt:new Date().toISOString()});
+    deleteRemoteReminder(id);
+    saveDeletedItems();
+    scheduleDailyAgendaDigest();
+    render();
+  };
+
+  window.restoreDeletedTask=function(id){
+    const index=deletedItems.findIndex(item=>String(item.id)===String(id));
+    if(index<0)return;
+    const [restored]=deletedItems.splice(index,1);
+    delete restored.deletedAt;
+    if(!items.some(item=>String(item.id)===String(restored.id)))items.push(restored);
+    saveDeletedItems();
+    if(restored.reminder&&!restored.done)scheduleRemoteReminder(restored);
+    render();
+    if(currentView==='calendar' && window.selectedCalendarDate)calendarDay(window.selectedCalendarDate);
+  };
+
+  window.showDeletedTasks=function(){
+    const old=document.getElementById('deletedTasksDialog');if(old)old.remove();
+    const d=document.createElement('dialog');d.id='deletedTasksDialog';d.className='task-details-dialog';
+    const rows=deletedItems.map(x=>{
+      const date=x.unscheduled?'Sin fecha':fmtDate(x.date);
+      return '<div class="deleted-task-row"><div><b>'+esc(x.title)+'</b><small>'+date+(x.time?' · '+esc(x.time):'')+' · Eliminada</small></div><button class="secondary-btn" type="button" onclick="restoreDeletedTask(\\''+String(x.id).replace(/'/g,'&#39;')+'\\')">↩ Recuperar</button></div>';
+    }).join('');
+    d.innerHTML='<div class="task-detail-card"><div class="task-detail-head"><h2>Papelera de tareas</h2><button class="close" type="button" onclick="document.getElementById(\\'deletedTasksDialog\\').close()">×</button></div>'+(rows||'<p class="muted">No hay tareas eliminadas.</p>')+'</div>';
+    document.body.appendChild(d);d.showModal();
+  };
+
+  // La papelera queda accesible desde la pestaña Tareas.
+  const renderTasksWithTrash=renderTasks;
+  renderTasks=function(app){
+    renderTasksWithTrash(app);
+    const button=document.createElement('button');
+    button.className='secondary-btn';button.type='button';
+    button.textContent='🗑️ Papelera · '+deletedItems.length;
+    button.addEventListener('click',showDeletedTasks);
+    const summary=app.querySelector('.week-summary');
+    if(summary)summary.insertAdjacentElement('afterend',button);else app.appendChild(button);
+  };
+
+  // El calendario conserva los días con tareas eliminadas y permite recuperarlas.
+  const renderCalendarWithHistory=renderCalendar;
+  renderCalendar=function(app){
+    renderCalendarWithHistory(app);
+    const days=app.querySelectorAll('.day[onclick]');
+    days.forEach(cell=>{
+      const match=cell.getAttribute('onclick')?.match(/calendarDay\\('([^']+)'\\)/);
+      if(!match)return;
+      const ds=match[1];
+      const archived=deletedItems.filter(x=>!x.unscheduled&&getAgendaDate(x)===ds).length;
+      if(archived){
+        const marker=document.createElement('span');marker.className='deleted-day-count';
+        marker.textContent='+'+archived+' eliminada'+(archived===1?'':'s');
+        cell.appendChild(marker);
+      }
+    });
+  };
+  calendarDay=function(ds){
+    window.selectedCalendarDate=ds;
+    const active=items.filter(x=>getAgendaDate(x)===ds);
+    const archived=deletedItems.filter(x=>!x.unscheduled&&getAgendaDate(x)===ds);
+    const history=archived.map(x=>'<div class="card deleted-calendar-card"><div class="item"><div class="item-main"><div class="item-title">'+esc(x.title)+'</div><div class="meta">'+(x.time?'🕒 '+esc(x.time)+' · ':'')+fmtDate(x.date)+' · '+priorityLabel(x.priority||'normal')+'</div><div class="deleted-label">Eliminada · permanece en el historial</div></div><button class="secondary-btn" type="button" onclick="restoreDeletedTask(\\''+String(x.id).replace(/'/g,'&#39;')+'\\')">↩ Recuperar</button></div></div>').join('');
+    $('selectedDay').innerHTML='<div class="section-title"><h2>'+fmtDate(ds)+'</h2></div>'+
+      (active.length?active.map(itemHtml).join(''):'')+history+
+      (!active.length&&!archived.length?'<div class="card empty">No hay tareas para este día.</div>':'');
+  };
+
+  // La vista previa muestra solo nombre, fecha, hora, prioridad y observaciones.
+  const originalShowTaskDetails=window.showTaskDetails;
+  window.showTaskDetails=function(id){
+    originalShowTaskDetails(id);
+    const d=document.getElementById('taskDetailsDialog');
+    const actions=d?.querySelector('.task-detail-actions');
+    if(actions)actions.remove();
+    const heading=d?.querySelector('.task-detail-head h2');
+    if(heading)heading.textContent='Vista previa';
+  };
+  
 })();

@@ -433,3 +433,22 @@ body{position:relative!important;padding-bottom:calc(76px + env(safe-area-inset-
 .fab{bottom:calc(78px + env(safe-area-inset-bottom))!important;z-index:8!important}
 .bottom-nav button[data-view="today"]{transform:translateY(-10px) scale(1.05)!important}
 @media(min-width:700px){.bottom-nav{height:66px!important;padding-bottom:4px!important}.fab{bottom:92px!important}}
+
+.upcoming-item{padding:15px!important;margin:9px 0!important;border-radius:20px!important}
+.upcoming-item .item{gap:12px!important}.upcoming-item .item-title{font-size:inherit!important;font-weight:700!important}
+.upcoming-item .meta{font-size:12px!important;margin-top:4px!important}.upcoming-item .check-btn{width:30px!important;height:30px!important}
+.upcoming-item .delete-task{font-size:inherit!important;padding:6px 8px!important}
+.agenda-item-open{cursor:pointer;min-width:0}.agenda-item-open:active{opacity:.78}
+.agenda-note-preview{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.edit-task{font-size:16px;padding:7px 8px;background:#303a2e;color:#e5efdc;border-radius:10px;flex:none}
+.task-details-dialog{border:0;padding:0;background:transparent;width:min(440px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);overflow:visible}
+.task-details-dialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+.task-detail-card{background:#252e26;color:#f0f3eb;border:1px solid rgba(147,193,132,.25);border-radius:22px;padding:20px;box-shadow:0 18px 55px #0009;max-height:calc(100dvh - 28px);overflow:auto}
+.task-detail-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.task-detail-head h2{font-size:18px;margin:0}
+.task-detail-head .close{font-size:25px;width:38px;height:38px;border-radius:12px}
+.task-detail-card h3{font-size:23px;line-height:1.25;margin:18px 0 20px;overflow-wrap:anywhere}
+.task-detail-row{display:flex;flex-direction:column;gap:5px;padding:12px 0;border-top:1px solid #ffffff18}
+.task-detail-row span,.task-detail-notes span{font-size:12px;color:#aeb9a8}.task-detail-row b{font-size:16px;font-weight:650}
+.task-detail-notes{padding:14px 0;border-top:1px solid #ffffff18}.task-detail-notes p{font-size:15px;line-height:1.5;white-space:pre-wrap;margin:8px 0 0}
+.task-detail-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.task-detail-actions button{padding:11px 16px;border-radius:12px;font-weight:700}
+@media(max-width:420px){.agenda-task-card .item{gap:9px}.edit-task{padding:7px 6px}.task-detail-card{padding:17px}}

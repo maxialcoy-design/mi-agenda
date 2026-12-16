@@ -775,6 +775,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
 
   // Intercepta el guardado para admitir tareas sin fecha sin alterar el resto del formulario.
   $('itemForm').addEventListener('submit',e=>{
+    if(window.editingAgendaId) return;
     if(!$('noDate')?.checked) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const x={
@@ -941,4 +942,72 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   saveWithAutoBackup=function(){previousSaveBackup02();if(notificationsAreOn()){scheduleAllNativeReminders();scheduleDailyAgendaDigest();}};
   scheduleAllNativeReminders();
   scheduleDailyAgendaDigest();
+
+  sortAgenda=function(a,b){
+    return Number(!!b.pinned)-Number(!!a.pinned) ||
+      (a.time||'99:99').localeCompare(b.time||'99:99') ||
+      String(a.title||'').localeCompare(String(b.title||''),'es');
+  };
+  itemHtml13=function(x,compact=false){
+    const overdue=isOverdue(x);
+    const dateText=x.unscheduled?'Sin fecha':fmtDate(x.date);
+    const timeText=x.allDay?'Todo el día':(x.time||'Sin hora');
+    return '<div class="card agenda-task-card '+(x.type==='event'?'event ':'')+(x.done?'done ':'')+(x.pinned?'pinned-card ':'')+'priority-'+(x.priority||'normal')+'">'+
+      '<div class="item">'+
+      (x.type==='task'?'<button class="check-btn '+(x.done?'done':'')+'" onclick="event.stopPropagation();toggleItem(\''+x.id+'\')" title="'+(x.done?'Marcar como pendiente':'Marcar como hecha')+'"><span class="pokeball-bg"></span></button>':'<div class="check-btn" aria-hidden="true"></div>')+
+      '<div class="item-main agenda-item-open" role="button" tabindex="0" onclick="showTaskDetails(\''+x.id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();showTaskDetails(\''+x.id+'\')}">'+
+      '<div class="item-title">'+esc(x.title)+'</div>'+
+      '<div class="meta">'+(x.unscheduled?'':(x.allDay?'☀️ Todo el día':'🕐 '+(x.time||'Sin hora'))+' · ')+dateText+' · '+priorityLabel(x.priority||'normal')+(x.done?' · ✓ Hecha':'')+(overdue?'<span class="overdue-badge">ATRASADA</span>':'')+'</div>'+
+      (x.notes?'<div class="meta agenda-note-preview">'+esc(x.notes)+'</div>':'')+
+      '</div><div class="item-actions">'+
+      '<button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+x.id+'\')" title="Editar tarea" aria-label="Editar tarea">✏️</button>'+
+      '<button class="small-btn delete-task" onclick="event.stopPropagation();deleteItem(\''+x.id+'\')" title="Eliminar">🗑️</button>'+
+      '</div></div></div>';
+  };
+  const ensureTaskDetailsDialog=()=>{
+    let d=document.getElementById('taskDetailsDialog');
+    if(d)return d;
+    d=document.createElement('dialog');d.id='taskDetailsDialog';d.className='task-details-dialog';
+    document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d)d.close();});return d;
+  };
+  window.showTaskDetails=function(id){
+    const x=items.find(i=>String(i.id)===String(id));if(!x)return;
+    const d=ensureTaskDetailsDialog();
+    const dateText=x.unscheduled?'Sin fecha':new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(x.date+'T12:00:00'));
+    const timeText=x.allDay?'Todo el día':(x.time||'Sin hora establecida');
+    d.innerHTML='<div class="task-detail-card">'+
+      '<div class="task-detail-head"><h2>Detalles de la tarea</h2><button class="close" type="button" onclick="document.getElementById(\'taskDetailsDialog\').close()" aria-label="Cerrar">×</button></div>'+
+      '<h3>'+esc(x.title)+'</h3>'+
+      '<div class="task-detail-row"><span>📅 Fecha</span><b>'+dateText+'</b></div>'+
+      '<div class="task-detail-row"><span>🕒 Hora</span><b>'+timeText+'</b></div>'+
+      '<div class="task-detail-row"><span>🎯 Prioridad</span><b>'+priorityLabel(x.priority||'normal')+'</b></div>'+
+      (x.notes?'<div class="task-detail-notes"><span>📝 Observaciones</span><p>'+esc(x.notes)+'</p></div>':'')+
+      '<div class="task-detail-actions"><button class="secondary-btn" type="button" onclick="document.getElementById(\'taskDetailsDialog\').close()">Cerrar</button><button class="primary" type="button" onclick="document.getElementById(\'taskDetailsDialog\').close();openEditTask(\''+x.id+'\')">✏️ Editar</button></div>'+
+      '</div>';
+    d.showModal();
+  };
+  window.openEditTask=function(id){
+    const x=items.find(i=>String(i.id)===String(id));if(!x)return;
+    window.editingAgendaId=String(x.id);
+    $('formTitle').textContent='Editar tarea';openForm();
+    if($('noDate')){$('noDate').checked=!!x.unscheduled;$('noDate').dispatchEvent(new Event('change'));}
+    $('title').value=x.title||'';$('date').value=x.date||today;$('time').value=x.time||'';
+    $('allDay').checked=!!x.allDay;$('notes').value=x.notes||'';
+    $('reminder').checked=!!x.reminder;$('reminderMinutes').value=String(x.reminderMinutes??DEFAULT_REMINDER_MINUTES);
+    $('priority').value=x.priority||'normal';if($('repeat'))$('repeat').value=x.repeat||'none';
+    updateFormType();if(x.unscheduled&&$('noDate'))$('noDate').dispatchEvent(new Event('change'));
+  };
+  $('itemForm').addEventListener('submit',e=>{
+    if(!window.editingAgendaId)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const x=items.find(i=>String(i.id)===String(window.editingAgendaId));if(!x){window.editingAgendaId=null;return;}
+    const noDate=!!$('noDate')?.checked,allDay=$('allDay').checked,oldId=x.id;
+    x.title=$('title').value.trim();x.unscheduled=noDate;x.date=noDate?'':$('date').value;
+    x.time=(noDate||allDay)?'':$('time').value;x.allDay=!noDate&&allDay;x.notes=$('notes').value.trim();
+    x.reminder=!noDate&&$('reminder').checked;x.reminderMinutes=Number($('reminderMinutes').value||DEFAULT_REMINDER_MINUTES);
+    x.priority=$('priority').value||'normal';x.flexibleFrom=x.priority==='flexible'?(x.date||x.flexibleFrom||today):null;
+    x.repeat=$('repeat')?.value||'none';window.editingAgendaId=null;
+    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);
+  },true);
+
 })();

@@ -43,7 +43,7 @@ jobs:
         run: |
           npm install
           mkdir -p ../site
-          cp index.html app.js styles.css manifest.json sw.js katana.mp3 ../site/
+          cp index.html app.js styles.css manifest.json sw.js version.json katana.mp3 ../site/
           cp -R icons ../site/icons
           npx esbuild native-notifications.js --bundle --platform=browser --format=iife --outfile=../site/native-notifications.bundle.js
 
@@ -60,7 +60,7 @@ jobs:
           cd published
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html app.js styles.css manifest.json sw.js katana.mp3 icons native-notifications.bundle.js
+          git add index.html app.js styles.css manifest.json sw.js version.json katana.mp3 icons native-notifications.bundle.js
           if git diff --cached --quiet; then
             echo "No hay cambios web que publicar."
           else

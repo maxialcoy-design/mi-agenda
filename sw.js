@@ -1,4 +1,4 @@
-const SW_VERSION='0.2.14';
+const SW_VERSION='0.2.15';
 
 self.addEventListener('install',event=>{
   self.skipWaiting();

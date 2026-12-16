@@ -1055,9 +1055,9 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     const d=document.createElement('dialog');d.id='deletedTasksDialog';d.className='task-details-dialog';
     const rows=deletedItems.map(x=>{
       const date=x.unscheduled?'Sin fecha':fmtDate(x.date);
-      return '<div class="deleted-task-row"><div><b>'+esc(x.title)+'</b><small>'+date+(x.time?' · '+esc(x.time):'')+' · Eliminada</small></div><button class="secondary-btn" type="button" onclick="restoreDeletedTask(\\''+String(x.id).replace(/'/g,'&#39;')+'\\')">↩ Recuperar</button></div>';
+      return '<div class="deleted-task-row"><div><b>'+esc(x.title)+'</b><small>'+date+(x.time?' · '+esc(x.time):'')+' · Eliminada</small></div><button class="secondary-btn" type="button" onclick="restoreDeletedTask(\''+String(x.id).replace(/'/g,'&#39;')+'\')">↩ Recuperar</button></div>';
     }).join('');
-    d.innerHTML='<div class="task-detail-card"><div class="task-detail-head"><h2>Papelera de tareas</h2><button class="close" type="button" onclick="document.getElementById(\\'deletedTasksDialog\\').close()">×</button></div>'+(rows||'<p class="muted">No hay tareas eliminadas.</p>')+'</div>';
+    d.innerHTML='<div class="task-detail-card"><div class="task-detail-head"><h2>Papelera de tareas</h2><button class="close" type="button" onclick="document.getElementById(\'deletedTasksDialog\').close()">×</button></div>'+(rows||'<p class="muted">No hay tareas eliminadas.</p>')+'</div>';
     document.body.appendChild(d);d.showModal();
   };
 
@@ -1079,7 +1079,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     renderCalendarWithHistory(app);
     const days=app.querySelectorAll('.day[onclick]');
     days.forEach(cell=>{
-      const match=cell.getAttribute('onclick')?.match(/calendarDay\\('([^']+)'\\)/);
+      const match=cell.getAttribute('onclick')?.match(/calendarDay\('([^']+)'\)/);
       if(!match)return;
       const ds=match[1];
       const archived=deletedItems.filter(x=>!x.unscheduled&&getAgendaDate(x)===ds).length;
@@ -1094,7 +1094,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     window.selectedCalendarDate=ds;
     const active=items.filter(x=>getAgendaDate(x)===ds);
     const archived=deletedItems.filter(x=>!x.unscheduled&&getAgendaDate(x)===ds);
-    const history=archived.map(x=>'<div class="card deleted-calendar-card"><div class="item"><div class="item-main"><div class="item-title">'+esc(x.title)+'</div><div class="meta">'+(x.time?'🕒 '+esc(x.time)+' · ':'')+fmtDate(x.date)+' · '+priorityLabel(x.priority||'normal')+'</div><div class="deleted-label">Eliminada · permanece en el historial</div></div><button class="secondary-btn" type="button" onclick="restoreDeletedTask(\\''+String(x.id).replace(/'/g,'&#39;')+'\\')">↩ Recuperar</button></div></div>').join('');
+    const history=archived.map(x=>'<div class="card deleted-calendar-card"><div class="item"><div class="item-main"><div class="item-title">'+esc(x.title)+'</div><div class="meta">'+(x.time?'🕒 '+esc(x.time)+' · ':'')+fmtDate(x.date)+' · '+priorityLabel(x.priority||'normal')+'</div><div class="deleted-label">Eliminada · permanece en el historial</div></div><button class="secondary-btn" type="button" onclick="restoreDeletedTask(\''+String(x.id).replace(/'/g,'&#39;')+'\')">↩ Recuperar</button></div></div>').join('');
     $('selectedDay').innerHTML='<div class="section-title"><h2>'+fmtDate(ds)+'</h2></div>'+
       (active.length?active.map(itemHtml).join(''):'')+history+
       (!active.length&&!archived.length?'<div class="card empty">No hay tareas para este día.</div>':'');

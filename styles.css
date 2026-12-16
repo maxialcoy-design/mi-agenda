@@ -470,3 +470,28 @@ body{position:relative!important;padding-bottom:calc(76px + env(safe-area-inset-
 .deleted-task-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #454b42}
 .deleted-task-row small{display:block;color:#aeb4a7;margin-top:4px}
 .deleted-task-row .secondary-btn,.deleted-calendar-card .secondary-btn{width:auto;margin:0;padding:8px 10px;white-space:nowrap}
+
+/* 0.2.16 — Hoy más limpio, estadísticas discretas y espacio seguro al hacer scroll */
+.today-hero-compact{padding:13px 18px!important;margin-bottom:10px!important;min-height:0!important}
+.today-hero-compact .muted{font-size:12px!important;margin-bottom:3px!important}
+.today-hero-compact h2{font-size:21px!important;line-height:1.2!important;margin:0!important}
+.today-summary-compact{display:flex!important;gap:8px!important;margin:8px 0 16px!important}
+.today-summary-compact .today-stat{padding:7px 8px!important;min-height:0!important;border-radius:13px!important;flex:1}
+.today-summary-compact .today-stat b{font-size:17px!important;line-height:1.15!important}
+.today-summary-compact .today-stat span{font-size:9px!important;margin-top:2px!important}
+.today-overdue{font-size:12px!important;margin:0 4px 8px!important}
+.today-deleted{margin:18px 0 10px;padding:12px 14px;border:1px dashed #8b796e;border-radius:16px;background:#1a261f}
+.today-deleted-head{display:flex;justify-content:space-between;align-items:center;color:#d9c2b9;font-size:13px;font-weight:700;margin-bottom:6px}
+.today-deleted-head small{font-size:11px;opacity:.8}
+.today-deleted-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #ffffff14}
+.today-deleted-row b{display:block;font-size:13px;color:#e5e9df}
+.today-deleted-row small{display:block;font-size:10px;color:#aab3a4;margin-top:3px}
+.today-deleted-row .secondary-btn{width:auto;flex:none;margin:0;padding:7px 9px;font-size:11px}
+.content{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+#app{padding-bottom:calc(35px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+@media(max-width:480px){
+ .today-hero-compact{padding:11px 15px!important}
+ .today-hero-compact h2{font-size:19px!important}
+ .today-summary-compact .today-stat{padding:6px 5px!important}
+}

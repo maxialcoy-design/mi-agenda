@@ -709,6 +709,7 @@
       if (notifications.length) await LocalNotifications.cancel({ notifications });
     },
     async scheduleDaily(entries) {
+      if (!Array.isArray(entries)) throw new TypeError("scheduleDaily espera una lista de notificaciones");
       const p = await LocalNotifications.getPending(), notifications = (p.notifications || []).filter((n) => n.id >= 199e7 && n.id <= 1990000020).map((n) => ({ id: n.id }));
       if (notifications.length) await LocalNotifications.cancel({ notifications });
       if (!entries?.length) return;

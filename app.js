@@ -570,7 +570,7 @@ setInterval(checkDailyNotification,30000);
 
 
 async function requestNotifications(){
- try{await setupPush();localStorage.setItem('dailyNotifications','1');localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');if(window.NativeNotifications&&isNativeNotifications()){await scheduleAllNativeReminders();await window.NativeNotifications.scheduleDaily(localStorage.getItem('dailyTime'));}alert('Notificaciones activadas 🔔');updateMenuStatus();}
+ try{await setupPush();localStorage.setItem('dailyNotifications','1');localStorage.setItem('dailyTime',localStorage.getItem('dailyTime')||'08:00');if(window.NativeNotifications&&isNativeNotifications()){await scheduleAllNativeReminders();await scheduleDailyAgendaDigest();}alert('Notificaciones activadas 🔔');updateMenuStatus();}
  catch(e){console.error('Error al activar notificaciones:',e);alert('No se han podido activar las notificaciones:\n\n'+(e?.message||String(e)));}
 }
 function notificationsAreOn(){if(isNativeNotifications())return localStorage.getItem('dailyNotifications')==='1';return ('Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('dailyNotifications')==='1');}

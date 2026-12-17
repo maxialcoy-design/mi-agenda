@@ -602,7 +602,7 @@ async function toggleNotificationsFromMenu(){
   updateMenuStatus();
 }
 function enableDailyNotifications(){addDialog.close();requestNotifications()}
-const AGENDA_VERSION='0.2.18';
+const AGENDA_VERSION='0.2.19';
   const versionNode=document.getElementById('appVersion');
   if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
   window.checkForUpdates=async function(){
@@ -636,7 +636,7 @@ const AGENDA_VERSION='0.2.18';
 $('menuBtn').onclick=()=>{updateMenuStatus();menuDialog.showModal()};
 $('addBtn').onclick=()=>addDialog.showModal();
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()});
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=0.2.18').then(r=>r.update()).catch(e=>console.warn('SW update',e));
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=0.2.19').then(r=>r.update()).catch(e=>console.warn('SW update',e));
 installReminderControls();
 updateMenuStatus(); // render único al final, después de registrar las vistas
 
@@ -1000,19 +1000,16 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   };
 
   itemHtml13=function(x,compact=false){
-    const overdue=isOverdue(x);
-    const dateText=x.unscheduled?'Sin fecha':fmtDate(x.date);
-    const meta=(x.allDay?'Todo el día':(x.time||'Sin hora'))+' · '+dateText+' · '+priorityLabel(x.priority||'normal')+(x.done?' · ✓ Hecha':'')+(overdue?' · ATRASADA':'');
-    return '<div class="card agenda-task-card '+(x.type==='event'?'event ':'')+(x.done?'done ':'')+'priority-'+(x.priority||'normal')+'">'+
+    const overdue=isOverdue(x),dateText=x.unscheduled?'Sin fecha':fmtDate(x.date);
+    const timeText=x.allDay?'Todo el día':(x.time||'Sin hora');
+    const meta=(x.unscheduled?'':timeText+' · ')+dateText+' · '+priorityLabel(x.priority||'normal')+(x.done?' · ✓ Hecha':'')+(overdue?' · ATRASADA':'');
+    return '<div class="card agenda-task-card '+(x.type==='event'?'event ':'')+(x.done?'done ':'')+'priority-'+(x.priority||'normal')+'" role="button" tabindex="0" onclick="showTaskDetails(\''+x.id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();showTaskDetails(\''+x.id+'\')}">'+
       '<div class="item">'+
       (x.type==='task'?'<button class="check-btn '+(x.done?'done':'')+'" onclick="event.stopPropagation();toggleItem(\''+x.id+'\')" title="'+(x.done?'Marcar como pendiente':'Marcar como hecha')+'"><span class="pokeball-bg"></span></button>':'<div class="check-btn" aria-hidden="true"></div>')+
-      '<div class="item-main agenda-item-open" role="button" tabindex="0" onclick="showTaskDetails(\''+x.id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();showTaskDetails(\''+x.id+'\')}">'+
-      '<div class="item-title">'+esc(x.title)+'</div><div class="meta">'+meta+'</div>'+
+      '<div class="item-main"><div class="item-title">'+esc(x.title)+'</div><div class="meta">'+meta+'</div>'+
       (x.notes?'<div class="meta agenda-note-preview">'+esc(x.notes)+'</div>':'')+
-      '</div><div class="item-actions">'+
-      '<button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+x.id+'\')" title="Editar tarea" aria-label="Editar tarea">✏️</button>'+
-      '<button class="small-btn delete-task" onclick="event.stopPropagation();deleteItem(\''+x.id+'\')" title="Eliminar">🗑️</button>'+
-      '</div></div></div>';
+      '</div><div class="item-actions"><button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+x.id+'\')" title="Editar tarea" aria-label="Editar tarea">✏️</button>'+
+      '<button class="small-btn delete-task" onclick="event.stopPropagation();deleteItem(\''+x.id+'\')" title="Eliminar">🗑️</button></div></div></div>';
   };
   itemHtml=itemHtml13;
 
@@ -1136,19 +1133,22 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
   renderToday=function(app){
     const todays=items.filter(x=>!x.unscheduled&&getAgendaDate(x)===today).sort(sortAgenda);
     const pending=todays.filter(x=>!x.done).length,done=todays.filter(x=>x.done).length;
+    const completedToday=todays.filter(x=>x.done),removedToday=deletedItems.filter(x=>!x.unscheduled&&x.date===today);
     const dateLabel=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
-    const removedToday=deletedItems.filter(x=>!x.unscheduled&&x.date===today);
-    const deletedHtml=removedToday.length?'<section class="today-deleted"><div class="today-deleted-head"><span>🗑️ Tareas eliminadas de hoy</span><small>'+removedToday.length+'</small></div>'+
-      removedToday.map(x=>'<div class="today-deleted-row"><div><b>'+esc(x.title)+'</b><small>'+(x.time?esc(x.time)+' · ':'')+priorityLabel(x.priority||'normal')+'</small></div><button type="button" class="secondary-btn" onclick="restoreDeletedTask(\''+String(x.id).replace(/'/g,'&#39;')+'\')">↩ Recuperar</button></div>').join('')+'</section>':'';
+    const history=(completedToday.length||removedToday.length)?
+      '<section class="today-history">'+
+      (completedToday.length?'<details class="today-history-group"><summary>✓ Completadas hoy <span>'+completedToday.length+'</span></summary>'+completedToday.map(itemHtml13).join('')+'</details>':'')+
+      (removedToday.length?'<details class="today-history-group"><summary>🗑️ Eliminadas hoy <span>'+removedToday.length+'</span></summary>'+
+        removedToday.map(x=>'<div class="today-deleted-row"><div><b>'+esc(x.title)+'</b><small>'+(x.time?esc(x.time)+' · ':'')+priorityLabel(x.priority||'normal')+'</small></div><button type="button" class="secondary-btn" onclick="event.stopPropagation();restoreDeletedTask(\''+String(x.id).replace(/'/g,'&#39;')+'\')">↩ Recuperar</button></div>').join('')+'</details>':'')+'</section>':'';
     app.innerHTML='<div class="today-hero today-hero-compact"><div class="muted">'+dateLabel+'</div><h2>'+(todays.length?'Tienes '+todays.length+' '+(todays.length===1?'cosa':'cosas')+' para hoy':'No tienes nada para hoy 🎉')+'</h2></div>'+
       '<div class="today-summary today-summary-compact"><div class="today-stat"><b>'+todays.length+'</b><span>TOTAL</span></div><div class="today-stat"><b>'+pending+'</b><span>PENDIENTES</span></div><div class="today-stat"><b>'+done+'</b><span>HECHAS</span></div></div>'+
       (todays.some(isOverdue)?'<div class="muted today-overdue">⚠️ '+todays.filter(isOverdue).length+' tarea(s) atrasada(s)</div>':'')+
       '<div class="section-title"><h2>'+(todays.length?'Lo de hoy':'Tu día')+'</h2></div>'+
-      (todays.length?todays.map(itemHtml13).join(''):'<div class="card empty">✨ Día libre. No tienes tareas para hoy.</div>')+deletedHtml;
+      (pending?todays.filter(x=>!x.done).map(itemHtml13).join(''):'<div class="card empty">✨ No tienes tareas pendientes para hoy.</div>')+history;
   };
 
   // La versión se mantiene sincronizada con los recursos publicados.
-  const AGENDA_VERSION='0.2.18';
+  const AGENDA_VERSION='0.2.19';
   const versionNode=document.getElementById('appVersion');if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
   render=function(){
     const app=$('app');$('pageTitle').textContent={today:'Hoy',calendar:'Calendario',tasks:'Agenda',shared:'Ajustes'}[currentView];

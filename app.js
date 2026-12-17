@@ -1181,4 +1181,5 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
   };
   render();
-\n})();\n
+
+})();

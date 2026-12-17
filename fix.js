@@ -10,6 +10,7 @@ function boot(){
   const sort=(a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||String(a.title||'').localeCompare(String(b.title||''),'es');
   const pr=x=>priorityLabel(x.priority||'normal');
   const date=x=>x.unscheduled?'Sin fecha':fmtDate(x.date);
+  const animateKatana=window.playDeleteKatanaAnimation;
   window.showTaskDetails=id=>{
    const x=items.find(v=>String(v.id)===String(id));if(!x)return;
    let d=$('taskDetailsDialog');if(!d){d=document.createElement('dialog');d.id='taskDetailsDialog';d.className='task-details-dialog';document.body.appendChild(d);}
@@ -35,11 +36,13 @@ function boot(){
   };
   window.showDeletedTasks=()=>{
    let d=$('deletedTasksDialog');if(d)d.remove();d=document.createElement('dialog');d.id='deletedTasksDialog';d.className='task-details-dialog';
-   const rows=deletedItems.map(x=>'<div class="deleted-task-row"><div><b>'+esc(x.title)+'</b><small>'+date(x)+'</small></div><button class="secondary-btn" onclick="restoreDeletedTask(\''+esc(x.id)+'\')">↩ Recuperar</button></div>').join('');
+   const rows=deletedItems.map(x=>'<div class="deleted-task-row"><div><b>'+esc(x.title)+'</b><small>'+date(x)+'</small></div><div class="deleted-task-actions"><button class="secondary-btn" data-restore-id="'+esc(x.id)+'">↩ Recuperar</button><button class="permanent-delete-btn" data-permanent-id="'+esc(x.id)+'">Eliminar definitivamente</button></div></div>').join('');
    d.innerHTML='<div class="task-detail-card"><div class="task-detail-head"><h2>Papelera</h2><button class="close" onclick="document.getElementById(\'deletedTasksDialog\').close()">×</button></div>'+(rows||'<p>No hay tareas eliminadas.</p>')+'</div>';document.body.appendChild(d);d.showModal();
+   d.querySelectorAll('[data-restore-id]').forEach(b=>b.addEventListener('click',()=>window.restoreDeletedTask(b.dataset.restoreId)));d.querySelectorAll('[data-permanent-id]').forEach(b=>b.addEventListener('click',()=>window.deletePermanently(b.dataset.permanentId)));
   };
-  window.deleteItem=id=>{const n=items.findIndex(x=>String(x.id)===String(id));if(n<0)return;const [x]=items.splice(n,1);deletedItems.unshift({...x,deletedAt:new Date().toISOString()});persist();deleteRemoteReminder(id);render();};
-  window.itemHtml13=x=>'<article class="card agenda-task-card '+(x.done?'done ':'')+'priority-'+(x.priority||'normal')+'"><div class="item">'+(x.type==='task'?'<button class="check-btn '+(x.done?'done':'')+'" onclick="event.stopPropagation();toggleItem(\''+esc(x.id)+'\')"><span class="pokeball-bg"></span></button>':'<span class="check-btn"></span>')+'<div class="item-main agenda-item-open" role="button" tabindex="0" onclick="showTaskDetails(\''+esc(x.id)+'\')" onkeydown="if(event.key===\'Enter\'){showTaskDetails(\''+esc(x.id)+'\')}"><div class="item-title">'+esc(x.title)+'</div><div class="meta">'+(x.unscheduled?'':(x.allDay?'Todo el día':esc(x.time||'Sin hora'))+' · ')+esc(date(x))+' · '+esc(pr(x))+(x.done?' · ✓ Hecha':'')+'</div>'+(x.notes?'<div class="meta">'+esc(x.notes)+'</div>':'')+'</div><div class="item-actions"><button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+esc(x.id)+'\')">✏️</button><button class="small-btn delete-task" onclick="event.stopPropagation();deleteItem(\''+esc(x.id)+'\')">🗑️</button></div></div></article>';
+  window.deleteItem=id=>{const n=items.findIndex(x=>String(x.id)===String(id));if(n<0)return;const card=[...document.querySelectorAll('.agenda-task-card')].find(el=>el.querySelector('[data-task-id]')?.getAttribute('data-task-id')===String(id));if(card){card.style.pointerEvents='none';card.dataset.deleting='1';}const [x]=items.splice(n,1);deletedItems.unshift({...x,deletedAt:new Date().toISOString()});persist();deleteRemoteReminder(id);if(card&&typeof animateKatana==='function'){animateKatana(card);setTimeout(()=>render(),1100);}else render();};
+  window.deletePermanently=id=>{const n=deletedItems.findIndex(x=>String(x.id)===String(id));if(n<0)return;if(!confirm('¿Eliminar definitivamente esta tarea? No se podrá recuperar.'))return;deletedItems.splice(n,1);persist();render();if($('deletedTasksDialog')?.open)window.showDeletedTasks();};
+  window.itemHtml13=x=>'<article class="card agenda-task-card '+(x.done?'done ':'')+'priority-'+(x.priority||'normal')+'"><div class="item">'+(x.type==='task'?'<button class="check-btn '+(x.done?'done':'')+'" onclick="event.stopPropagation();toggleItem(\''+esc(x.id)+'\')"><span class="pokeball-bg"></span></button>':'<span class="check-btn"></span>')+'<div class="item-main agenda-item-open" role="button" tabindex="0" onclick="showTaskDetails(\''+esc(x.id)+'\')" onkeydown="if(event.key===\'Enter\'){showTaskDetails(\''+esc(x.id)+'\')}"><div class="item-title">'+esc(x.title)+'</div><div class="meta">'+(x.unscheduled?'':(x.allDay?'Todo el día':esc(x.time||'Sin hora'))+' · ')+esc(date(x))+' · '+esc(pr(x))+(x.done?' · ✓ Hecha':'')+'</div>'+(x.notes?'<div class="meta">'+esc(x.notes)+'</div>':'')+'</div><div class="item-actions"><button class="edit-task" onclick="event.stopPropagation();openEditTask(\''+esc(x.id)+'\')">✏️</button><button class="small-btn delete-task" data-task-id="'+esc(x.id)+'" onclick="event.stopPropagation();deleteItem(\''+esc(x.id)+'\')">🗑️</button></div></div></article>';
   sortAgenda=sort;itemHtml=window.itemHtml13;itemHtml13=window.itemHtml13;
   window.renderToday=app=>{
    const all=items.filter(x=>!x.unscheduled&&getAgendaDate(x)===today).sort(sort),pending=all.filter(x=>!x.done),done=all.filter(x=>x.done),removed=deletedItems.filter(x=>!x.unscheduled&&x.date===today);
@@ -58,9 +61,9 @@ function boot(){
    document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));
   };
   render=window.render;renderToday=window.renderToday;calendarDay=window.calendarDay;deleteItem=window.deleteItem;
-  const v=$('appVersion');if(v)v.textContent='v0.2.21';
+  const v=$('appVersion');if(v)v.textContent='v0.2.22';
   document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;render();});
-  render();console.info('Mi Agenda fix 0.2.21 activo');
+  render();console.info('Mi Agenda fix 0.2.22 activo');
  }catch(e){console.error('Mi Agenda fix error',e);const app=$('app');if(app)app.innerHTML='<div class="card empty">Error al cargar: '+String(e.message||e)+'</div>';}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();

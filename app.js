@@ -967,28 +967,6 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
       '</div></div></div>';
   };
   itemHtml=itemHtml13;
-  const ensureTaskDetailsDialog=()=>{
-    let d=document.getElementById('taskDetailsDialog');
-    if(d)return d;
-    d=document.createElement('dialog');d.id='taskDetailsDialog';d.className='task-details-dialog';
-    document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d)d.close();});return d;
-  };
-  window.showTaskDetails=function(id){
-    const x=items.find(i=>String(i.id)===String(id));if(!x)return;
-    const d=ensureTaskDetailsDialog();
-    const dateText=x.unscheduled?'Sin fecha':new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(x.date+'T12:00:00'));
-    const timeText=x.allDay?'Todo el día':(x.time||'Sin hora establecida');
-    d.innerHTML='<div class="task-detail-card">'+
-      '<div class="task-detail-head"><h2>Detalles de la tarea</h2><button class="close" type="button" onclick="document.getElementById(\'taskDetailsDialog\').close()" aria-label="Cerrar">×</button></div>'+
-      '<h3>'+esc(x.title)+'</h3>'+
-      '<div class="task-detail-row"><span>📅 Fecha</span><b>'+dateText+'</b></div>'+
-      '<div class="task-detail-row"><span>🕒 Hora</span><b>'+timeText+'</b></div>'+
-      '<div class="task-detail-row"><span>🎯 Prioridad</span><b>'+priorityLabel(x.priority||'normal')+'</b></div>'+
-      (x.notes?'<div class="task-detail-notes"><span>📝 Observaciones</span><p>'+esc(x.notes)+'</p></div>':'')+
-      '<div class="task-detail-actions"><button class="secondary-btn" type="button" onclick="document.getElementById(\'taskDetailsDialog\').close()">Cerrar</button><button class="primary" type="button" onclick="document.getElementById(\'taskDetailsDialog\').close();openEditTask(\''+x.id+'\')">✏️ Editar</button></div>'+
-      '</div>';
-    d.showModal();
-  };
   window.openEditTask=function(id){
     const x=items.find(i=>String(i.id)===String(id));if(!x)return;
     window.editingAgendaId=String(x.id);
@@ -1089,7 +1067,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     x.reminder=!noDate&&$('reminder').checked;x.reminderMinutes=Number($('reminderMinutes').value||DEFAULT_REMINDER_MINUTES);
     x.priority=$('priority').value||'normal';x.flexibleFrom=x.priority==='flexible'?(x.date||x.flexibleFrom||today):null;
     x.repeat=$('repeat')?.value||'none';window.editingAgendaId=null;
-    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);render();render();
+    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);render();
   },true);
 
   function persistDeleted(){
@@ -1111,7 +1089,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     if(choice===null)return;
     const chosen=choice.trim();
     if(chosen){
-      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(chosen)){alert('La fecha debe tener el formato AAAA-MM-DD.');return;}
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(chosen)){alert('La fecha debe tener el formato AAAA-MM-DD.');return;}
       const [yy,mm,dd]=chosen.split('-').map(Number),valid=new Date(yy,mm-1,dd);
       if(valid.getFullYear()!==yy||valid.getMonth()!==mm-1||valid.getDate()!==dd){alert('Esa fecha no es válida.');return;}
     }

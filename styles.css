@@ -495,3 +495,26 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
  .today-hero-compact h2{font-size:19px!important}
  .today-summary-compact .today-stat{padding:6px 5px!important}
 }
+
+/* Mi Agenda 0.2.19 — jerarquía compacta y tarjetas táctiles */
+.today-hero-compact{padding:10px 15px!important;margin:4px 0 8px!important;border-radius:18px!important}
+.today-hero-compact .muted{font-size:11px!important;margin:0 0 2px!important}
+.today-hero-compact h2{font-size:19px!important;line-height:1.15!important;margin:0!important}
+.today-summary-compact{gap:7px!important;margin:7px 0 12px!important}
+.today-summary-compact .today-stat{padding:6px 5px!important;min-height:0!important}
+.today-summary-compact .today-stat b{font-size:16px!important;line-height:1.1!important}
+.today-summary-compact .today-stat span{font-size:9px!important}
+.agenda-task-card{padding:10px 12px!important;margin:7px 0!important;cursor:pointer}
+.agenda-task-card .item{gap:9px!important}
+.agenda-task-card .item-title{font-size:15px!important}
+.agenda-task-card .meta{font-size:11px!important}
+.agenda-task-card .item-actions{gap:5px!important}
+.agenda-task-card .edit-task,.agenda-task-card .delete-task{min-width:34px;min-height:34px}
+.agenda-task-card:focus-visible{outline:2px solid #9aaa62;outline-offset:2px}
+.today-history{margin:22px 0 18px;padding-top:12px;border-top:1px solid #ffffff20}
+.today-history-group{margin:8px 0 12px;padding:11px 13px;border:1px solid #ffffff18;border-radius:15px;background:#1a261f}
+.today-history-group>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:750;color:#cbd8c0}
+.today-history-group>summary::-webkit-details-marker{display:none}
+.today-history-group>summary span{float:right;opacity:.7}
+.today-history-group .agenda-task-card{margin-top:9px!important}
+.today-deleted-row{border-top:1px solid #ffffff16}

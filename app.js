@@ -636,7 +636,7 @@ const AGENDA_VERSION='0.2.16';
 $('menuBtn').onclick=()=>{updateMenuStatus();menuDialog.showModal()};
 $('addBtn').onclick=()=>addDialog.showModal();
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;document.querySelectorAll('.bottom-nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');render()});
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=0.2.12').then(r=>r.update()).catch(e=>console.warn('SW update',e));
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?version=0.2.17').then(r=>r.update()).catch(e=>console.warn('SW update',e));
 installReminderControls();
 updateMenuStatus(); // render único al final, después de registrar las vistas
 

@@ -550,3 +550,12 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
 .task-detail-notes p{white-space:pre-wrap}
 .today-deleted-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #ffffff14}
 .content{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
+
+/* 0.2.22 — restaurar katana y respetar barra de estado Android */
+.topbar{
+  padding-top:calc(44px + env(safe-area-inset-top))!important;
+}
+.deleted-task-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:145px}
+.deleted-task-actions .secondary-btn{width:100%;margin:0}
+.permanent-delete-btn{padding:9px 10px;border-radius:12px;background:#57332f;color:#f4d8d2;font-size:12px;font-weight:750;white-space:nowrap}
+@media(max-width:380px){.deleted-task-actions{min-width:118px}.permanent-delete-btn{font-size:11px;padding:8px 7px}}

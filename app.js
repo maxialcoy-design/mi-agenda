@@ -602,7 +602,7 @@ async function toggleNotificationsFromMenu(){
   updateMenuStatus();
 }
 function enableDailyNotifications(){addDialog.close();requestNotifications()}
-const AGENDA_VERSION='0.2.16';
+const AGENDA_VERSION='0.2.17';
   const versionNode=document.getElementById('appVersion');
   if(versionNode)versionNode.textContent='v'+AGENDA_VERSION;
   window.checkForUpdates=async function(){
@@ -1010,7 +1010,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     x.reminder=!noDate&&$('reminder').checked;x.reminderMinutes=Number($('reminderMinutes').value||DEFAULT_REMINDER_MINUTES);
     x.priority=$('priority').value||'normal';x.flexibleFrom=x.priority==='flexible'?(x.date||x.flexibleFrom||today):null;
     x.repeat=$('repeat')?.value||'none';window.editingAgendaId=null;
-    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);
+    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);render();
   },true);
 
 
@@ -1089,7 +1089,7 @@ window.addEventListener('pagehide',autoBackup); window.addEventListener('beforeu
     x.reminder=!noDate&&$('reminder').checked;x.reminderMinutes=Number($('reminderMinutes').value||DEFAULT_REMINDER_MINUTES);
     x.priority=$('priority').value||'normal';x.flexibleFrom=x.priority==='flexible'?(x.date||x.flexibleFrom||today):null;
     x.repeat=$('repeat')?.value||'none';window.editingAgendaId=null;
-    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);render();
+    deleteRemoteReminder(oldId);saveWithAutoBackup();formDialog.close();if(x.reminder)scheduleRemoteReminder(x);render();render();
   },true);
 
   function persistDeleted(){
